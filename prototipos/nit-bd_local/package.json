@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1 --port 43122",
+    "dev": "next dev --hostname 127.0.0.1 --port 43126",
     "build": "next build",
-    "start": "next start --hostname 127.0.0.1 --port 43122",
+    "start": "next start --hostname 127.0.0.1 --port 43126",
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest"

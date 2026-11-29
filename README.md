@@ -22,6 +22,20 @@ npm run dev
 
 A aplicação fica disponível em [http://localhost:3000](http://localhost:3000).
 
+### Protótipo JD com amostragem local
+
+Na raiz do repositório, instale as dependências do protótipo na primeira execução
+e depois inicie o servidor:
+
+```sh
+npm --prefix ./prototipos/nit-bd_local ci
+npm run dev:local
+```
+
+Abra o [protótipo JD na porta 43126](http://127.0.0.1:43126/). Ele inicia com
+a amostragem local ativa. Para abrir o frontend principal e o protótipo ao
+mesmo tempo, execute cada comando em um terminal separado.
+
 ## Variáveis de ambiente
 
 | Variável | Descrição |
@@ -43,6 +57,7 @@ A aplicação fica disponível em [http://localhost:3000](http://localhost:3000)
 | Comando | Descrição |
 |---|---|
 | `npm run dev` | Servidor de desenvolvimento |
+| `npm run dev:local` | Servidor de desenvolvimento do protótipo JD na porta 43126 |
 | `npm run build` | Build de produção (saída standalone) |
 | `npm run start` | Servidor de produção |
 | `npm run lint` | ESLint |

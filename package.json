@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:local": "npm --prefix ./prototipos/nit-bd_local run dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

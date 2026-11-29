@@ -10,7 +10,9 @@ npm ci
 npm run dev
 ```
 
-Abra [o protótipo](http://127.0.0.1:43122/).
+Abra [o protótipo](http://127.0.0.1:43126/). Você também pode executá-lo com
+`npm run dev:local` a partir da raiz do repositório após instalar as dependências
+do protótipo.
 
 - **Com amostra** é o modo inicial e funciona com o frontend sozinho. A amostra inclui as 11 instituições e os dois campi catalogados no JD, as presenças territoriais publicadas e até dois dos primeiros pedidos elegíveis da BADEPI v12 por referência e modalidade, quando disponíveis. Pedidos em comum são deduplicados no catálogo geral.
 - **Sem amostra** consulta a API do JD Local na mesma máquina, em `127.0.0.1:43121`. As consultas sinalizam indisponibilidade se essa API estiver parada.

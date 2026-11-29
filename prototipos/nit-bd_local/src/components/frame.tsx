@@ -42,7 +42,7 @@ export function Frame({ children, comAmostra, dataAmostra }: { children: ReactNo
         <Image className={styles.observatorio} src="/logos/observatorio.png" alt="Observatório" width={126} height={38} unoptimized />
         <Image className={styles.cti} src="/logos/observatorio-cti.png" alt="Observatório de CT&I da Bahia" width={150} height={40} unoptimized />
       </Link>
-      <span className={styles.versao}>{comAmostra ? "Amostra do JD Local" : "JD Local · API"}</span>
+      <span className={styles.versao}>{comAmostra ? "Amostragem local" : "JD Local · API"}</span>
       <div className={styles.acoes}>
         <Link className={styles.recorte} href="/cobertura">
           <strong>{comAmostra ? "Data da amostra" : "Recorte baiano"}</strong>
