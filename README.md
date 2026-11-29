@@ -8,25 +8,37 @@ Identidade.
 
 ## Requisitos
 
-- Node.js LTS (versão mínima 20)
+- Node.js 24 LTS
 - npm
 
 ## Desenvolvimento
 
 ```bash
-npm install
-cp .env.example .env.local
-# configure NEXT_PUBLIC_API_URL apontando para a API do backend
+npm ci
 npm run dev
 ```
 
 A aplicação fica disponível em [http://localhost:3000](http://localhost:3000).
+O comando é executado na raiz do repositório e abre a interface integrada.
+
+### Amostragem local
+
+Na primeira visita, a interface abre com uma amostra pública da BADEPI v12
+extraída do JD Local em 24/11/2026. São 11 instituições, dois campi e 63 processos
+selecionados, com filtros, séries e exportação CSV coerentes com a amostra.
+Esse modo funciona somente com o frontend.
+
+O botão **Abrir sem amostra** troca para a API do JD em `127.0.0.1:43121`,
+na máquina em que o servidor Next.js roda. O modo sinaliza indisponibilidade
+quando a API JD está desligada. A integração com a API do Matheus permanece
+pendente do contrato de dados após a transformação.
 
 ## Variáveis de ambiente
 
 | Variável | Descrição |
 |---|---|
 | `NEXT_PUBLIC_API_URL` | URL base da API FastAPI do backend (ex.: `http://localhost:8000/api/v1`) |
+| `JD_API_URL` | Endereço da API do JD no modo sem amostra. Usa e aceita apenas `http://127.0.0.1:43121`. |
 
 - Copie `.env.example` para `.env.local` e ajuste conforme o ambiente.
 - **Importante:** no Next.js, variáveis `NEXT_PUBLIC_` são incorporadas ao
@@ -34,9 +46,8 @@ A aplicação fica disponível em [http://localhost:3000](http://localhost:3000)
   ambiente (`npm run dev`) ou reconstrua a aplicação.
 - Não armazenar credenciais ou segredos em variáveis `NEXT_PUBLIC_`.
 
-> Em scaffolding, a aplicação não consome a API ainda: o backend expõe apenas
-> o healthcheck (`/health`). Os recursos de domínio serão adicionados
-> conforme os contratos OpenAPI forem disponibilizados.
+O cliente HTTP do projeto mantém o `healthcheck` e a configuração
+`NEXT_PUBLIC_API_URL` para a integração com o backend principal.
 
 ## Scripts
 
@@ -52,8 +63,6 @@ A aplicação fica disponível em [http://localhost:3000](http://localhost:3000)
 ## Estrutura
 
 Estrutura de referência definida em `docs/architecture.md` (seção 5).
-Cada diretório é preenchido conforme a equipe desenvolve; não há código
-implementado ainda.
 
 ```
 src/
@@ -68,11 +77,9 @@ src/
 tests/
 ```
 
-- A camada de API está centralizada em `src/services/api/`; componentes não
-  fazem chamadas HTTP diretas.
-- Está implementado apenas o behavior genérico do cliente HTTP e sua
-  verificação contra o endpoint de healthcheck do backend.
-- Nenhum layout, tema ou identidade visual do Observatório foi implementado.
+- `src/app/page.tsx` abre a interface com o panorama inicial.
+- `src/app/api/jd/` expõe a consulta de leitura para a amostra e para a API JD.
+- `src/services/api/` concentra os clientes HTTP do backend principal e da consulta JD.
 
 ## Docker
 

@@ -5,9 +5,9 @@ const nextConfig: NextConfig = {
      (ver Dockerfile, estágio runtime). */
   output: "standalone",
 
-  /* Recursos padrão do Next 16 preservados do template. */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // O modo de dados é determinado pelo cookie da requisição.
+  poweredByHeader: false,
+  devIndicators: { position: "bottom-left" },
 };
 
 export default nextConfig;
