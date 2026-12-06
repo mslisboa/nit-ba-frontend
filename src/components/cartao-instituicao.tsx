@@ -20,6 +20,13 @@ const logos: Record<string, string> = {
   UNIVASF: "univasf.png",
 };
 
+const logosNit: Record<string, string> = { UEFS: "inova-uefs.png", UESC: "nit-uesc.png" };
+
+export function LogoNit({ sigla }: { sigla: string }) {
+  const logo = logosNit[sigla];
+  return logo ? <Image src={`/logos/instituicoes/${logo}`} alt="" width={60} height={36} unoptimized /> : null;
+}
+
 export function LogoInstitucional({ sigla }: { sigla: string }) {
   const logo = logos[sigla];
   return <div className={styles.logo}>
@@ -52,13 +59,12 @@ export function CartaoInstituicao({ item, territorio, campi, compacto }: { item:
   return <Link className={compacto ? `${styles.cartao} ${styles.compacto}` : styles.cartao} href={`/instituicoes/${item.id}`} aria-label={`Ver perfil de ${item.nome}`}>
     <div className={styles.topo}>
       <LogoInstitucional sigla={item.sigla} />
-      {item.tipo === "UNIDADE" && <span className={styles.tipo}>Campus / unidade</span>}
     </div>
     <div className={styles.corpo}>
       <span className={styles.sigla}>{item.tipo === "UNIDADE" ? "Campus" : "Instituição"} · {item.sigla}</span>
       <h3>{item.nome}</h3>
       <div className={styles.estrutura}>
-        <span>NIT ou estrutura de inovação</span>
+        <LogoNit sigla={item.sigla} />
         <strong>{nomeEstrutura(item)}</strong>
       </div>
       <div className={styles.localizacao}>
@@ -70,7 +76,7 @@ export function CartaoInstituicao({ item, territorio, campi, compacto }: { item:
         {campi.map(campus => <li key={campus.sigla}><strong>Campus encontrado</strong> · {campus.nome} ({campus.municipio})</li>)}
       </ul> : null}
       <dl className={`${styles.medidas} ${styles.resumo}`} aria-label="Indicadores da referência">
-        <div><dt>Pesquisadores</dt><dd className={styles.pendente}>A integrar</dd></div>
+        <div><dt>Criadores</dt><dd className={styles.pendente}>A integrar</dd></div>
         <div><dt>Tecnologias</dt><dd className={styles.pendente}>A integrar</dd></div>
         <div>
           <dt>Ativos de PI</dt>

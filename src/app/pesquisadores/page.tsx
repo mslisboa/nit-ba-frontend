@@ -1,2 +1,8 @@
+import type { Metadata } from "next";
 import { PendenteMvp } from "@/features/mvp/pendente";
-export default function Page() { return <PendenteMvp titulo="Pesquisadores">O catálogo de pesquisadores ainda não foi integrado. SIMCC é a fonte considerada para pesquisadores e instituições, sujeita ao alinhamento e à validação. Nomes presentes na BADEPI não são convertidos automaticamente em cadastros ou vínculos de pesquisadores.</PendenteMvp>; }
+
+export const metadata: Metadata = { title: "Criadores · JD Local" };
+
+export default function Page() {
+  return <PendenteMvp titulo="Criadores">O catálogo de criadores ainda está pendente de integração. O SIMCC é a fonte prevista, sujeita a alinhamento e validação. Nomes na BADEPI exigem validação para vincular um processo ao cadastro de um criador.</PendenteMvp>;
+}

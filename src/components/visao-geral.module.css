@@ -16,14 +16,14 @@
 .gradePi { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .seletorPi { margin: 16px 0; grid-auto-rows: 1fr; }
 .seletorPi .medida { align-content: stretch; overflow-wrap: anywhere; }
-.seletorPi .medidaTexto { align-self: stretch; grid-template-rows: auto auto 1fr auto; }
+.seletorPi .medidaTexto { align-self: stretch; grid-template-rows: auto auto 1fr; }
 .medida {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr);
   align-content: start;
   align-items: start;
   gap: 13px;
-  min-height: 150px;
+  min-height: 116px;
   min-width: 0;
   padding: 18px;
   border: 1px solid var(--line);
@@ -39,7 +39,6 @@
 .medidaTexto { display: grid; gap: .22rem; }
 .medidaTexto strong { font-size: 1.65rem; line-height: 1.12; }
 .medidaTexto > span { margin-top: .25rem; color: var(--muted); line-height: 1.45; }
-.medidaTexto small { margin-top: .4rem; padding-top: .5rem; border-top: 1px solid var(--line); color: var(--muted); line-height: 1.35; }
 
 @media (max-width: 1120px) {
   .gradePi { grid-template-columns: repeat(2, minmax(0, 1fr)); }

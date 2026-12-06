@@ -1,4 +1,22 @@
 import type { Instituicao, Total } from "./types";
+import type { EtapaPatente } from "./pi-types";
+
+export const rotuloEtapaPatente: Record<EtapaPatente["estado"], string> = {
+  CONCESSAO_PUBLICADA: "Concessão publicada",
+  EXAME_DOCUMENTADO: "Em avaliação no último despacho",
+  DEFERIMENTO_PUBLICADO: "Deferimento publicado",
+  ETAPA_NAO_CONFIRMADA: "Etapa não confirmada",
+};
+
+export function dataLegivel(valor: string | null | undefined) {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[ T]|$)/.exec(valor?.trim() ?? "");
+  const br = /^(\d{2})\/(\d{2})\/(\d{4})(?: |$)/.exec(valor?.trim() ?? "");
+  const [ano, mes, dia] = iso ? [iso[1], iso[2], iso[3]] : br ? [br[3], br[2], br[1]] : [];
+  if (!ano || !mes || !dia) return null;
+  const data = new Date(Date.UTC(+ano, +mes - 1, +dia));
+  return data.getUTCFullYear() === +ano && data.getUTCMonth() === +mes - 1 && data.getUTCDate() === +dia
+    ? `${dia}/${mes}/${ano}` : null;
+}
 
 export const modalidades = [["PTN", "Patentes"], ["PRG", "Programas de computador"], ["MRC", "Marcas"], ["DI", "Desenho industrial"]] as const;
 export type ModalidadeIndicador = (typeof modalidades)[number][0];
@@ -9,11 +27,37 @@ export function papelLocalizacao(papel: string) {
   return ({ "REITORIA": "Reitoria", "ADMINISTRAÇÃO CENTRAL": "Administração central",
     "SEDE ADMINISTRATIVA / REITORIA": "Sede administrativa / reitoria", "SEDE INSTITUCIONAL": "Sede institucional",
     "CAMPUS / ENDEREÇO INSTITUCIONAL": "Campus / endereço institucional", "CAMPUS SEDE / REITORIA": "Campus sede / reitoria",
-    "CAMPUS": "Campus" } as Record<string, string>)[papel] ?? papel;
+    "SEDE": "Sede", "CAMPUS": "Campus", "UNIDADE": "Unidade" } as Record<string, string>)[papel] ?? papel;
 }
 
+const nucleoInovacao = "Núcleo de Inovação Tecnológica";
+const nucleoIfBaiano = "Núcleo de Inovação e Tecnologia";
+
 export function nomeEstrutura(item: Pick<Instituicao, "estrutura" | "estado_estrutura">) {
+  if (item.estrutura === `${nucleoInovacao} (NIT do IF Baiano)`) return `${nucleoIfBaiano} (NIT do IF Baiano)`;
   return !item.estrutura || item.estrutura.startsWith("PENDENTE") ? "Estrutura local de inovação não confirmada" : item.estrutura;
+}
+
+const identidadesEstrutura: Record<string, { titulo: string; descricao?: string }> = {
+  "Departamento de Inovação (DINOV)": { titulo: "DINOV", descricao: "Departamento de Inovação" },
+  [nucleoIfBaiano]: { titulo: "NIT do IF Baiano", descricao: nucleoIfBaiano },
+  [`${nucleoIfBaiano} (NIT do IF Baiano)`]: { titulo: "NIT do IF Baiano", descricao: nucleoIfBaiano },
+  "Agência de Inovação da UEFS (InovaUEFS)": { titulo: "InovaUEFS", descricao: "Agência de Inovação da UEFS" },
+  "NIT vinculado à GICT / PROPPI; Gerência de Inovação Científica e Tecnológica": { titulo: "NIT UESB", descricao: nucleoInovacao },
+  [`${nucleoInovacao} (NIT-UESC)`]: { titulo: "NIT UESC", descricao: nucleoInovacao },
+  "Coordenação de Criação e Inovação (CI/CCI), PRPPG": { titulo: "CI/CCI", descricao: "Coordenação de Criação e Inovação (PRPPG)" },
+  "SITDR, incluindo NPITT (Núcleo de Propriedade Intelectual e Transferência de Tecnologia)": {
+    titulo: "NPITT", descricao: "Núcleo de Propriedade Intelectual e Transferência de Tecnologia (SITDR)",
+  },
+  "Coordenação de Criação e Inovação (CINOVA)": { titulo: "CINOVA", descricao: "Coordenação de Criação e Inovação" },
+  "Agência UNEB de Inovação (AUI)": { titulo: "AUI", descricao: "Agência UNEB de Inovação" },
+};
+
+export function identidadeEstrutura(item: Pick<Instituicao, "sigla" | "estrutura" | "estado_estrutura">) {
+  if (item.sigla === "UFBA") return { titulo: "NIT UFBA", descricao: nucleoInovacao };
+  const nome = nomeEstrutura(item).trim();
+  if (nome === nucleoInovacao) return { titulo: `NIT ${item.sigla}`, descricao: nome };
+  return identidadesEstrutura[nome] ?? { titulo: nome };
 }
 
 export function estadoInstitucional(estado: string) {

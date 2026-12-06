@@ -7,8 +7,7 @@ import { numero } from "@/lib/apresentacao";
 import type { PresencaTerritorialData } from "@/lib/types";
 import mapa from "@/lib/territorios-mapa.json";
 import { baseCatalogoPI, type ModalidadeCatalogo, type ResumoCatalogoPI } from "./patentes";
-import { MedidaGeral } from "./visao-geral";
-import geral from "./visao-geral.module.css";
+import { ComparacaoInstitucional, FiltrosPeriodo, pontosNoPeriodo, type IntervaloAnual, type SeriesInstitucionais } from "./comparacao-institucional";
 import styles from "./indicadores-jd.module.css";
 
 const modalidades = [
@@ -16,8 +15,15 @@ const modalidades = [
   ["DI", "Desenhos industriais", "DI"], ["IG", "Indicações geográficas", "IG"], ["TCI", "Topografias de circuitos integrados", "TCI"],
 ] as const;
 
+const coresInstituicoes = ["#2156d9", "#a33f17", "#087861", "#8a398e", "#993b63", "#766100", "#52677b",
+  "#6824af", "#006f9d", "#b82e28", "#526814", "#aa5700", "#37438a"];
+
 type AnoPI = ResumoCatalogoPI["series"][number];
-type OpcoesPI = { instituicoes: { id: string; sigla: string; nome: string }[]; territorios: string[] };
+type OpcoesPI = { instituicoes: { id: string; sigla: string; nome: string }[] };
+type ResumoIndicadores = ResumoCatalogoPI & {
+  series_institucionais?: SeriesInstitucionais;
+  pedidos_por_vinculo?: { ano: number | null; total: number; instituicoes: string[] }[];
+};
 type Presenca = PresencaTerritorialData["items"][number];
 
 function consultaPI(modalidade: ModalidadeCatalogo, filtros: URLSearchParams, ano?: AnoPI["ano"], publicacao = false) {
@@ -28,19 +34,6 @@ function consultaPI(modalidade: ModalidadeCatalogo, filtros: URLSearchParams, an
     else params.set("ano", ano === null ? "SEM_ANO" : String(ano));
   }
   return `/propriedade-intelectual?${params}#consulta-pi`;
-}
-
-function SerieAnual({ itens, destino }: { itens: AnoPI[]; destino: (ano: AnoPI["ano"]) => string }) {
-  const maior = Math.max(1, ...itens.map(item => item.total));
-  return <ul className={styles.serie}>
-    {itens.map(({ ano, total }) => <li key={ano ?? "SEM_ANO"}>
-      <Link href={destino(ano)} aria-label={`Consultar ${numero(total)} processos · ${ano ?? "Sem ano informado"}`}>
-        <span>{ano ?? "Sem ano informado"}</span>
-        <progress max={maior} value={total} aria-hidden="true" />
-        <strong>{numero(total)}</strong>
-      </Link>
-    </li>)}
-  </ul>;
 }
 
 function agruparPresenca(itens: Presenca[], campo: "territorio" | "municipio") {
@@ -92,85 +85,80 @@ function PresencaNosIndicadores() {
 }
 
 export function IndicadoresJD() {
-  const [instituicao, setInstituicao] = useState("");
-  const [territorio, setTerritorio] = useState("");
-  const [modalidade, setModalidade] = useState<ModalidadeCatalogo>("PTN");
+  const [periodo, setPeriodo] = useState<IntervaloAnual>({ inicial: "", final: "" });
+  const [ocultas, setOcultas] = useState<string[]>([]);
   const opcoes = useConsulta<OpcoesPI>("/api/jd/patentes/opcoes");
-  const filtros = new URLSearchParams();
-  if (instituicao) filtros.set("instituicao", instituicao);
-  if (territorio) filtros.set("territorio", territorio);
-  const rota = (codigo: ModalidadeCatalogo) => `${baseCatalogoPI(codigo)}/resumo?${filtros}`;
-  const patentes = useConsulta<ResumoCatalogoPI>(rota("PTN"));
-  const programas = useConsulta<ResumoCatalogoPI>(rota("PRG"));
-  const marcas = useConsulta<ResumoCatalogoPI>(rota("MRC"));
-  const desenhos = useConsulta<ResumoCatalogoPI>(rota("DI"));
-  const indicacoes = useConsulta<ResumoCatalogoPI>(rota("IG"));
-  const topografias = useConsulta<ResumoCatalogoPI>(rota("TCI"));
+  const instituicoes = opcoes.data?.instituicoes.map((item, indice) => ({
+    ...item, cor: coresInstituicoes[indice] ?? `hsl(${indice * 137.5} 65% 32%)`,
+  }));
+  const rota = (codigo: ModalidadeCatalogo) => `${baseCatalogoPI(codigo)}/resumo?por_instituicao=true`;
+  const patentes = useConsulta<ResumoIndicadores>(rota("PTN"));
+  const programas = useConsulta<ResumoIndicadores>(rota("PRG"));
+  const marcas = useConsulta<ResumoIndicadores>(rota("MRC"));
+  const desenhos = useConsulta<ResumoIndicadores>(rota("DI"));
+  const indicacoes = useConsulta<ResumoIndicadores>(rota("IG"));
+  const topografias = useConsulta<ResumoIndicadores>(rota("TCI"));
   const consultas = { PTN: patentes, PRG: programas, MRC: marcas, DI: desenhos, IG: indicacoes, TCI: topografias };
-  const atual = consultas[modalidade];
-  const dados = atual.data;
-  const atos = dados?.atos_observados;
-  const confirmacaoPendente = dados?.meta?.estado_cobertura === "SEM_ASSOCIACAO_INSTITUCIONAL_CONFIRMADA";
+  const anosRegistrados = Object.values(consultas).flatMap(({ data }) =>
+    data ? [...data.series, ...(data.atos_observados?.series ?? [])].flatMap(({ ano }) => ano === null ? [] : [ano]) : []);
+  const primeiroAno = Math.min(...anosRegistrados);
+  const anos = anosRegistrados.length ? Array.from({ length: Math.max(...anosRegistrados) - primeiroAno + 1 },
+    (_, indice) => String(primeiroAno + indice)) : [];
+  const filtros = new URLSearchParams();
+  if (periodo.inicial) filtros.set("ano_de", periodo.inicial);
+  if (periodo.final) filtros.set("ano_ate", periodo.final);
+  ocultas.forEach(id => filtros.append("ocultar_instituicao", id));
   const falhas = Object.values(consultas).filter(consulta => consulta.erro);
 
   return <div className={styles.conteudo}>
-    <section aria-labelledby="titulo-pi-indicadores">
-      <h2 id="titulo-pi-indicadores">Propriedade intelectual</h2>
-      <div className={styles.filtros} role="group" aria-label="Filtros de propriedade intelectual">
-        <label>Instituição
-          <select value={instituicao} disabled={!opcoes.data} onChange={event => setInstituicao(event.target.value)}>
-            <option value="">Todas as referências</option>
-            {opcoes.data?.instituicoes.map(item => <option key={item.id} value={item.id}>{item.sigla} · {item.nome}</option>)}
-          </select>
-        </label>
-        <label>Território da referência
-          <select value={territorio} disabled={!opcoes.data} onChange={event => setTerritorio(event.target.value)}>
-            <option value="">Todos os territórios</option>
-            {opcoes.data?.territorios.map(nome => <option key={nome}>{nome}</option>)}
-          </select>
-        </label>
-        <button className="jd-button" type="button" onClick={() => { setInstituicao(""); setTerritorio(""); setModalidade("PTN"); }}>Limpar filtros</button>
-      </div>
-      {opcoes.erro && <p role="alert">{opcoes.erro} <button type="button" onClick={opcoes.repetir}>Tentar novamente</button></p>}
-      <div className={`${geral.gradeMedidas} ${styles.cartoes}`}>
+    <h2 id="titulo-pi-indicadores">Propriedade intelectual</h2>
+    <div className={styles.faixaFixa}>
+      <nav className={styles.cartoes} aria-label="Indicadores de propriedade intelectual">
         {modalidades.map(([codigo, rotulo, icone]) => {
           const consulta = consultas[codigo];
           const contagem = consulta.data;
           const pendente = contagem?.meta?.estado_cobertura === "SEM_ASSOCIACAO_INSTITUCIONAL_CONFIRMADA";
-          const valor = consulta.erro ? "Indisponível" : !contagem ? "…" : pendente ? "A confirmar" : numero(contagem.total);
-          return <Link key={codigo} className={geral.medida} href={consultaPI(codigo, filtros)}>
-            <MedidaGeral icone={icone} rotulo={rotulo} valor={valor} fonte="BADEPI v12 · INPI"
-              detalhe={pendente ? "Vínculos institucionais sem confirmação" : "Pedidos no recorte baiano"} />
+          const serie = ocultas.length ? contagem?.pedidos_por_vinculo?.filter(grupo =>
+            grupo.instituicoes.some(id => !ocultas.includes(id))) : contagem?.series;
+          const total = serie && pontosNoPeriodo(serie, periodo).reduce((soma, ponto) => soma + ponto.total, 0);
+          const valor = consulta.erro ? "Indisponível" : total === undefined ? "…" : pendente ? "A confirmar" : numero(total);
+          return <Link key={codigo} className={styles.cartao} href={consultaPI(codigo, filtros)}>
+            <span className={styles.icone} aria-hidden="true">{icone}</span>
+            <span><strong>{valor}</strong><b>{rotulo}</b></span>
           </Link>;
         })}
-      </div>
-      {falhas.length > 0 && <p role="alert">Parte dos indicadores está indisponível.{" "}
+      </nav>
+    </div>
+    <section aria-labelledby="titulo-pi-indicadores">
+      {opcoes.erro && <p role="alert">{opcoes.erro} <button type="button" onClick={opcoes.repetir}>Tentar novamente</button></p>}
+      {falhas.length > 0 && <p role="alert">Parte dos dados gráficos está indisponível.{" "}
         <button type="button" onClick={() => falhas.forEach(consulta => consulta.repetir())}>Tentar novamente</button></p>}
-      <label className={styles.modalidade}>Modalidade das séries
-        <select value={modalidade} onChange={event => setModalidade(event.target.value as ModalidadeCatalogo)}>
-          {modalidades.map(([codigo, rotulo]) => <option key={codigo} value={codigo}>{rotulo}</option>)}
-        </select>
-      </label>
-      {atual.erro ? <p role="status">As séries desta modalidade estão indisponíveis nesta consulta.</p> :
-        !dados ? <p role="status">Consultando séries…</p> : <div className={styles.paineis}>
-          <section className="jd-panel">
-            <h3>Pedidos por ano de entrada</h3>
-            {confirmacaoPendente ? <p>Vínculos institucionais a confirmar.</p> : dados.series.length ?
-              <SerieAnual itens={dados.series} destino={ano => consultaPI(modalidade, filtros, ano)} /> :
-              <p>Sem pedidos elegíveis neste filtro.</p>}
-          </section>
-          <section className="jd-panel">
-            <h3>Atos por ano de publicação</h3>
-            {atos && <p>{atos.rotulo}. A série conta processos distintos por ano de publicação.</p>}
-            {atos?.series.length ? <SerieAnual itens={atos.series} destino={ano => consultaPI(modalidade, filtros, ano, true)} /> :
-              <p>{atos?.total == null ? "Medida indisponível para esta modalidade no recorte." : "Sem atos publicados neste filtro."}</p>}
-            <p><Link className="jd-source" href="/cobertura">Consultar fontes e cobertura</Link></p>
-          </section>
-        </div>}
+      <div className={styles.seriesAnuais}>
+        {modalidades.map(([codigo, rotulo]) => {
+          const { data: dados, erro } = consultas[codigo];
+          const atos = dados?.atos_observados;
+          const pendente = dados?.meta?.estado_cobertura === "SEM_ASSOCIACAO_INSTITUCIONAL_CONFIRMADA";
+          const tituloId = `titulo-serie-${codigo}`;
+
+          return <section className="jd-panel" key={codigo} aria-labelledby={tituloId}>
+            {erro || opcoes.erro || !dados || !instituicoes ? <>
+              <h3 id={tituloId}>{rotulo}</h3>
+              {erro || opcoes.erro ? <p>As séries desta modalidade estão indisponíveis nesta consulta.</p> :
+                <p role="status">Consultando séries…</p>}
+            </> :
+                <ComparacaoInstitucional instituicoes={instituicoes} dados={dados.series_institucionais ?? {}} modalidade={rotulo}
+                  tituloId={tituloId} periodo={periodo} controlesPeriodo={<FiltrosPeriodo anos={anos} periodo={periodo} alterar={setPeriodo} />}
+                  ocultas={ocultas} alternarInstituicao={id => setOcultas(atuais => atuais.includes(id) ? atuais.filter(atual => atual !== id) : [...atuais, id])}
+                  pedidosPendentes={pendente} rotuloAtos={atos?.total != null ? atos.rotulo : undefined}
+                  destino={(id, ano, publicacao) => consultaPI(codigo, new URLSearchParams({ instituicao: id }), ano, publicacao)} />}
+          </section>;
+        })}
+      </div>
+      <p><Link className="jd-source" href="/cobertura">Consultar fontes e cobertura</Link></p>
     </section>
     <PresencaNosIndicadores />
     <section className={styles.lacunas} aria-label="Integrações pendentes">
-      <p><strong>Pesquisadores</strong> · A integrar</p>
+      <p><strong>Criadores</strong> · A integrar</p>
       <p><strong>Tecnologias</strong> · A integrar</p>
     </section>
   </div>;

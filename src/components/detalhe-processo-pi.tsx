@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useConsulta } from "@/hooks/use-consulta";
-import { dimensaoClassificacao, papelParticipacao } from "@/lib/apresentacao";
-import type { DetalhePI, FontePI } from "@/lib/pi-types";
+import { dataLegivel, dimensaoClassificacao, papelParticipacao, rotuloEtapaPatente } from "@/lib/apresentacao";
+import type { DetalhePI, FontePI, VinculoNitPI } from "@/lib/pi-types";
+import type { ItemCatalogoPI } from "./lista-processos-pi";
+import styles from "./processos-pi.module.css";
 
 type Participante = {
   id: string; nome: string; municipio: string; uf: string; ancora_bahia: boolean;
@@ -13,29 +15,32 @@ type Participante = {
 };
 
 type Detalhe = DetalhePI & {
-  processo: DetalhePI["processo"] & { titulo: string | null };
+  processo: ItemCatalogoPI;
   compartilhado: boolean;
   participantes_confirmados: Participante[];
+  vinculos_nit_pi?: VinculoNitPI[];
   campos_especificos?: { campo: string; rotulo: string; valor: string | null }[];
 };
 
-function dataLegivel(valor: string | null) {
-  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[ T]|$)/.exec(valor?.trim() ?? "");
-  const br = /^(\d{2})\/(\d{2})\/(\d{4})(?: |$)/.exec(valor?.trim() ?? "");
-  const [ano, mes, dia] = iso ? [iso[1], iso[2], iso[3]] : br ? [br[3], br[2], br[1]] : [];
-  if (!ano || !mes || !dia) return null;
-  const data = new Date(Date.UTC(+ano, +mes - 1, +dia));
-  return data.getUTCFullYear() === +ano && data.getUTCMonth() === +mes - 1 && data.getUTCDate() === +dia
-    ? `${dia}/${mes}/${ano}` : null;
-}
+const estadosNit: Record<VinculoNitPI["status_validacao"], string> = {
+  PENDENTE: "Aguardando validação",
+  CONFIRMADA: "Confirmado",
+  NAO_CONFIRMADA: "Não confirmado pela validação",
+  INCONCLUSIVA: "Inconclusivo",
+};
+const metodosNit: Record<VinculoNitPI["metodo_identificacao"], string> = {
+  VINCULO_PESQUISADOR: "Identificado pelo vínculo do pesquisador",
+  NOME_INVENTOR: "Identificado por comparação de nomes de inventores",
+  VINCULO_INSTITUICAO: "Identificado pelo vínculo da PI com a instituição",
+};
 
 function FonteTecnica({ fonte }: { fonte: FontePI }) {
   return <details className="jd-processo-origem">
     <summary>{fonte.arquivo} · ocorrência {fonte.registro_logico}</summary>
-    {fonte.row_hash && <dl><dt>ID da ocorrência</dt><dd>{fonte.raw_id}</dd><dt>Hash da linha</dt><dd>{fonte.row_hash}</dd>
+    <dl><dt>ID da ocorrência</dt><dd>{fonte.raw_id}</dd><dt>Hash da linha</dt><dd>{fonte.row_hash}</dd>
       <dt>Execução do ETL</dt><dd>{fonte.execucao_etl_id}</dd><dt>Hash do arquivo</dt><dd>{fonte.membro_sha256}</dd>
-      <dt>Hash do ZIP</dt><dd>{fonte.zip_sha256}</dd></dl>}
-    {fonte.url_oficial && <a href={fonte.url_oficial} target="_blank" rel="noopener noreferrer">Fonte oficial do INPI</a>}
+      <dt>Hash do ZIP</dt><dd>{fonte.zip_sha256}</dd></dl>
+    <a href={fonte.url_oficial} target="_blank" rel="noopener noreferrer">Fonte oficial do INPI</a>
   </details>;
 }
 
@@ -69,37 +74,74 @@ export function DetalheProcessoPI({ pid, fechar, base, titulo, filtros }: {
 }) {
   const url = `${base}/${encodeURIComponent(pid)}?${filtros}`;
   const { data: detalhe, erro, retry } = useConsulta<Detalhe>(url);
-  const cabecalho = useRef<HTMLElement>(null);
+  const painel = useRef<HTMLDialogElement>(null);
+  const idTitulo = useId();
   useEffect(() => {
-    cabecalho.current?.focus();
-    cabecalho.current?.scrollIntoView({ block: "start" });
+    const dialogo = painel.current;
+    dialogo?.showModal();
+    return () => dialogo?.close();
   }, []);
 
   const entrada = dataLegivel(detalhe?.data_entrada_original ?? null);
   const deposito = dataLegivel(detalhe?.data_deposito_original ?? null);
-  return <article className="jd-pi-detalhe jd-processo" ref={cabecalho} tabIndex={-1} aria-label="Detalhe do processo">
-    <header className="jd-processo-cabecalho">
-      <div><p className="section-eyebrow">{titulo}{detalhe && ` · Processo ${detalhe.processo.numero_original}`}</p>
-        <h2>{detalhe ? detalhe.processo.titulo || "Título indisponível na fonte" : "Detalhe do processo"}</h2></div>
-      <button onClick={fechar}>Fechar detalhe</button>
+  const processo = detalhe?.processo;
+  const etapa = processo?.etapa_inpi;
+  return <dialog className={styles.painel} ref={painel} aria-labelledby={idTitulo}
+    onCancel={event => { event.preventDefault(); fechar(); }}
+    onClick={event => {
+      if (event.target === event.currentTarget && event.clientX < event.currentTarget.getBoundingClientRect().left) fechar();
+    }}>
+    <header className={styles.barraPainel}>
+      <strong>{titulo}</strong>
+      <button type="button" onClick={fechar}>Fechar detalhe</button>
     </header>
+    <article className={`jd-processo ${styles.conteudoPainel}`}>
+      <section className={styles.ficha}>
+        {processo && <p className="section-eyebrow">Pedido {processo.numero_original}</p>}
+        <h2 id={idTitulo}>{processo ? processo.titulo || "Título indisponível na fonte" : "Detalhe do processo"}</h2>
+        {etapa && <span className={styles.status} data-estado={etapa.estado}>{rotuloEtapaPatente[etapa.estado]}</span>}
+      </section>
     {erro ? <p role="alert">{erro} <button onClick={retry}>Tentar novamente</button></p>
       : !detalhe ? <p role="status">Consultando detalhe…</p> : <>
+        <section className={styles.ficha}>
+        <h3>Ficha técnica</h3>
         <dl className="jd-processo-datas">
           {entrada && entrada === deposito ? <div><dt>Entrada e depósito no INPI</dt><dd>{entrada}</dd></div> : <>
             <div><dt>Entrada no INPI</dt><dd>{entrada ?? (detalhe.processo.ano_entrada || "Sem data utilizável")}</dd></div>
             <div><dt>Depósito no INPI</dt><dd>{deposito ?? "Sem data utilizável"}</dd></div>
           </>}
           <div><dt>Situação jurídica atual</dt><dd>Não verificada</dd></div>
+          {etapa?.codigo && <div><dt>Despacho que sustenta a etapa</dt><dd>{etapa.codigo} · {dataLegivel(etapa.data)}</dd></div>}
+          {processo?.modalidade === "PTN" && <>
+            <div><dt>Classificação Internacional de Patentes (IPC)</dt><dd>{processo.ipc?.join(", ") || "Não informada na fonte"}</dd></div>
+            <div><dt>Campo tecnológico</dt><dd>{processo.campos_tecnologicos?.join(", ") || "Não informado na fonte"}</dd></div>
+          </>}
         </dl>
-        <section className="jd-processo-partes">
+        </section>
+        {(processo?.modalidade === "PTN" || processo?.modalidade === "PRG") && <section className={styles.ficha}>
+          <h3>{processo.modalidade === "PTN" ? "Inventores" : "Autores"}</h3>
+          {processo.autores_documentados?.length
+            ? <ul className={styles.autores}>{processo.autores_documentados.map(nome => <li key={nome}>{nome}</li>)}</ul>
+            : <p>Nomes indisponíveis nesta consulta.</p>}
+        </section>}
+        <section className={`jd-processo-partes ${styles.ficha}`}>
           <h3>{detalhe.compartilhado ? "Processo compartilhado" : "Participação institucional confirmada"}</h3>
           <ul>{detalhe.participantes_confirmados.map(p => <li key={p.id}>
             <Link href={`/instituicoes/${p.id}`}>{p.nome}</Link>
             <p>{p.papeis.map(papel => papelParticipacao(papel.toLowerCase())).join(", ")} · {p.municipio}/{p.uf}
               {!p.ancora_bahia && " · Coparticipante externa"}{p.territorio && ` · ${p.territorio.nome}`}</p>
           </li>)}</ul>
-          <p className="jd-muted">Acompanhamento do processo pelo NIT sem confirmação na fonte.</p>
+
+        </section>
+        <section className="jd-processo-partes">
+          <h3>Vínculos com NITs</h3>
+          {detalhe.vinculos_nit_pi?.length
+            ? <ul>{detalhe.vinculos_nit_pi.map(vinculo => <li key={vinculo.id_nit}>
+              <strong>{vinculo.nome_nit} · {estadosNit[vinculo.status_validacao]}</strong>
+              <p>{metodosNit[vinculo.metodo_identificacao]}</p>
+              {vinculo.referencia_evidencia && <p>Evidência da validação: {vinculo.referencia_evidencia}</p>}
+            </li>)}</ul>
+            : <p className="jd-muted">Esta consulta não informa validação do vínculo com um NIT para este processo.</p>}
         </section>
         <details className="jd-processo-secao"><summary>Histórico no INPI ({detalhe.despachos.total})</summary>
           <Andamentos url={url} inicial={detalhe.despachos} />
@@ -122,7 +164,7 @@ export function DetalheProcessoPI({ pid, fechar, base, titulo, filtros }: {
           <h4>Vínculos institucionais</h4>
           <p>A participação documentada no processo sustenta a consulta. Parceria formal e titularidade atual exigem evidências próprias.</p>
           {detalhe.participantes_confirmados.map(p => <div key={p.id} className="jd-evidence">
-            <strong>{p.nome}</strong>{p.fonte_identidade && <p><a href={p.fonte_identidade} target="_blank" rel="noopener noreferrer">Evidência de identidade</a></p>}
+            <strong>{p.nome}</strong><p><a href={p.fonte_identidade} target="_blank" rel="noopener noreferrer">Evidência de identidade</a></p>
             {p.territorio && <p>{p.territorio.ressalva} <a href={p.territorio.fonte} target="_blank" rel="noopener noreferrer">Fonte territorial</a></p>}
             {p.fontes.map(f => <FonteTecnica key={f.raw_id} fonte={f} />)}
           </div>)}
@@ -133,5 +175,6 @@ export function DetalheProcessoPI({ pid, fechar, base, titulo, filtros }: {
           {detalhe.participantes_resumo.map(p => <p key={p.papel}>{papelParticipacao(p.papel.toLowerCase())}: {p.ocorrencias} ocorrências na fonte.</p>)}
         </details>
       </>}
-  </article>;
+    </article>
+  </dialog>;
 }

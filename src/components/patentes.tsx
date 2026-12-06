@@ -5,15 +5,19 @@ import { useState } from "react";
 import { DetalheProcessoPI } from "@/components/detalhe-processo-pi";
 import { IndicadorAtos, type AtosObservados } from "@/components/atos-pi";
 import { ListaProcessosPI, type ItemCatalogoPI } from "@/components/lista-processos-pi";
+import { GraficoAnual } from "@/components/grafico-anual";
 import styles from "./filtros-pi.module.css";
 
 type Ref = {id:string;sigla:string;nome:string;municipio:string;codigo_ibge:string;territorio:string|null};
 export type ReferenciaFiltroPI = Pick<Ref, "id" | "sigla" | "nome">;
-type Opcoes = {instituicoes:Ref[];territorios:string[];classificacoes:{dimensao:string;codigo:string;versao:string|null;descricao?:string}[];eventos:string[];especificos?:Record<string,string[]>};
-export type ResumoCatalogoPI = {meta?:{limites_modalidade:string[];estado_cobertura:string;amostra?:boolean};total:number;series:{ano:number|null;total:number}[];cobertura:{sem_titulo:number;sem_classificacao:number;sem_eventos:number};pendentes_no_piloto:number;pedidos_no_filtro:number;atos_observados:AtosObservados;compartilhados_no_filtro:number;territorios:{nome:string;total:number}[]};
+type Opcoes = {instituicoes:Ref[];territorios:string[];classificacoes:{dimensao:string;codigo:string;versao:string|null;descricao?:string}[];eventos:string[];busca_autoria?:boolean;especificos?:Record<string,string[]>};
+export type ResumoCatalogoPI = {meta?:{limites_modalidade:string[];estado_cobertura:string};total:number;series:{ano:number|null;total:number}[];cobertura:{sem_titulo:number;sem_classificacao:number;sem_eventos:number};pendentes_no_piloto:number;pedidos_no_filtro:number;atos_observados:AtosObservados;compartilhados_no_filtro:number;territorios:{nome:string;total:number}[]};
 type Lista = {total:number;items:ItemCatalogoPI[]};
 export type ModalidadeCatalogo = "PTN"|"PRG"|"MRC"|"DI"|"IG"|"TCI";
-export type FiltrosIniciaisPI = { instituicao?: string; territorio?: string; anoEvento?: string };
+export type FiltrosIniciaisPI = {
+  instituicao?: string; territorio?: string; anoEvento?: string; busca?: string; anoDe?: string; anoAte?: string;
+  instituicoesOcultas?: string[];
+};
 export const baseCatalogoPI = (modalidade: ModalidadeCatalogo) =>
   modalidade === "PTN" ? "/api/jd/patentes" : `/api/jd/pi-catalogos/${modalidade}`;
 const configs:Record<ModalidadeCatalogo,{titulo:string;classificacao:string}> = {
@@ -34,18 +38,32 @@ export function CatalogoPI({instituicaoPerfil,modalidade="PTN",tituloSecundario=
  const [soCompartilhados, setSoCompartilhados] = useState(false);
  const cfg=configs[modalidade];const base=baseCatalogoPI(modalidade);
  const [natureza,Snatureza]=useState("");const [apresentacao,Sapresentacao]=useState("");const [tipoIG,StipoIG]=useState("");const [servico,Sservico]=useState("");
- const anoExato = anoInicial === "SEM_ANO" ? "" : (anoInicial ?? "");
- const [de,Sde]=useState(anoExato);
- const [ate,Sate]=useState(anoExato);
+ const anoExato = anoInicial === "SEM_ANO" ? "" : anoInicial;
+ const [de,Sde]=useState(anoExato ?? filtrosIniciais?.anoDe ?? "");
+ const [ate,Sate]=useState(anoExato ?? filtrosIniciais?.anoAte ?? "");
  const [cob,Scob]=useState(anoInicial === "SEM_ANO" ? "SEM_ANO" : "");
  const [instituicaoSelecionada,Sinst]=useState(filtrosIniciais?.instituicao ?? "");
+ const [instituicoesOcultas, setInstituicoesOcultas] = useState(filtrosIniciais?.instituicoesOcultas ?? []);
+ const [instituicaoAdicional, setInstituicaoAdicional] = useState("");
+ const [combinar, setCombinar] = useState<"QUALQUER" | "TODAS">("QUALQUER");
+ const [autor1, setAutor1] = useState("");
+ const [autor2, setAutor2] = useState("");
  const inst=instituicaoPerfil?.id ?? instituicaoSelecionada;
  const [ti,Sti]=useState(filtrosIniciais?.territorio ?? "");
  const [evAno,SevAno]=useState(filtrosIniciais?.anoEvento ?? "");
- const [q,Sq]=useState("");const [classe,Sclasse]=useState("");const [mun,Smun]=useState("");const [ev,Sev]=useState("");const [pagina,Spag]=useState(1);const [pid,Spid]=useState("");
+ const [q,Sq]=useState(filtrosIniciais?.busca ?? "");const [classe,Sclasse]=useState("");const [mun,Smun]=useState("");const [ev,Sev]=useState("");const [pagina,Spag]=useState(1);const [pid,Spid]=useState("");
  const escopoPerfil = instituicaoPerfil ? new URLSearchParams({ instituicao: instituicaoPerfil.id }).toString() : "";
  const op=useData<Opcoes>(`${base}/opcoes?${escopoPerfil}`);
  const params=new URLSearchParams();if(inst)params.set("instituicao",inst);if(q.trim())params.set("q",q.trim());if(de)params.set("ano_de",de);if(ate)params.set("ano_ate",ate);if(cob)params.set("cobertura",cob);if(mun)params.set("municipio",mun);if(ti)params.set("territorio",ti);if(ev)params.set("evento",ev);if(evAno)params.set("ano_evento",evAno);if(somenteAtos)params.set("medida","ATOS");if(soCompartilhados)params.set("compartilhados","true");
+ instituicoesOcultas.forEach(id => params.append("ocultar_instituicao", id));
+ if (inst && instituicaoAdicional && inst !== instituicaoAdicional) {
+   params.set("instituicao_adicional", instituicaoAdicional);
+   params.set("combinar_instituicoes", instituicaoPerfil ? "TODAS" : combinar);
+ }
+ if (op.data?.busca_autoria) {
+   if (autor1.trim().length >= 3) params.set("autor1", autor1.trim());
+   if (autor2.trim().length >= 3) params.set("autor2", autor2.trim());
+ }
  if(classe){const [d,c,v]=JSON.parse(classe) as [string,string,string|null];params.set("dimensao",d);params.set("codigo",c);if(v!==null)params.set("versao",v);}
  if(natureza)params.set("natureza",natureza);if(apresentacao)params.set("apresentacao",apresentacao);if(tipoIG)params.set("tipo_ig",tipoIG);if(servico)params.set("servico",servico);
  const resumo=useData<ResumoCatalogoPI>(`${base}/resumo?${params}`);const list=useData<Lista>(`${base}?${params}&pagina=${pagina}&por_pagina=20`);
@@ -53,7 +71,9 @@ export function CatalogoPI({instituicaoPerfil,modalidade="PTN",tituloSecundario=
  function limparFiltros() {
    setSomenteAtos(false);
    setSoCompartilhados(false);
-   [Sinst, Sq, Sde, Sate, Sclasse, Scob, Smun, Sti, Sev, SevAno, Snatureza, Sapresentacao, StipoIG, Sservico]
+   setCombinar("QUALQUER");
+   setInstituicoesOcultas([]);
+   [Sinst, setInstituicaoAdicional, setAutor1, setAutor2, Sq, Sde, Sate, Sclasse, Scob, Smun, Sti, Sev, SevAno, Snatureza, Sapresentacao, StipoIG, Sservico]
      .forEach(limpar => limpar(""));
    Spag(1);
    Spid("");
@@ -65,7 +85,7 @@ export function CatalogoPI({instituicaoPerfil,modalidade="PTN",tituloSecundario=
  return <section className="jd-panel jd-patentes"><Titulo>{cfg.titulo}</Titulo>
  <p>Consulte pedidos das referências institucionais mapeadas.</p>
  {vinculosPendentes && <p><strong>Vínculos institucionais a confirmar.</strong> {modalidade === "IG"
-   ? "Há nove processos com participante de UF Bahia declarada aguardando confirmação do vínculo."
+   ? "Há nove processos com participante de UF Bahia declarada em revisão no console."
    : "A edição da BADEPI não trouxe participante com UF Bahia declarada para TCI."}{" "}
    <Link className="jd-source" href="/cobertura">Consultar fontes e cobertura</Link>
  </p>}
@@ -77,15 +97,21 @@ export function CatalogoPI({instituicaoPerfil,modalidade="PTN",tituloSecundario=
      <li>{resumo.data.cobertura.sem_classificacao} sem classificação</li>
      <li>{resumo.data.cobertura.sem_eventos} sem eventos associados</li>
    </ul>}
-   {!instituicaoPerfil && resumo.data && !resumo.data.meta?.amostra && <p>{resumo.data.pendentes_no_piloto} casos pendentes das referências mapeadas, fora da lista elegível.</p>}
+   {!instituicaoPerfil && resumo.data?.pendentes_no_piloto != null && <p>{resumo.data.pendentes_no_piloto} casos pendentes das referências mapeadas, fora da lista elegível.</p>}
  </details>
  <fieldset className={styles.filtros}>
    <legend>Filtros</legend>
+   {!!instituicoesOcultas.length && <p>Instituições ocultas em Dados Gráficos: {op.data?.instituicoes
+     .filter(referencia => instituicoesOcultas.includes(referencia.id)).map(referencia => referencia.sigla).join(", ") || instituicoesOcultas.length}</p>}
    <div className={styles.campos}>
      <label className={styles.instituicao}>Instituição
        <select value={inst} disabled={!!instituicaoPerfil}
          title={instituicaoPerfil ? `${instituicaoPerfil.sigla} · ${instituicaoPerfil.nome}` : undefined}
-         onChange={e => change(Sinst, e.target.value)}>
+         onChange={e => {
+           const atual = e.target.value;
+           change(Sinst, atual);
+           if (!atual || atual === instituicaoAdicional) setInstituicaoAdicional("");
+         }}>
          {instituicaoPerfil
            ? <option value={instituicaoPerfil.id}>{instituicaoPerfil.sigla} · {instituicaoPerfil.nome}</option>
            : <>
@@ -94,8 +120,10 @@ export function CatalogoPI({instituicaoPerfil,modalidade="PTN",tituloSecundario=
            </>}
        </select>
      </label>
-     <label>{modalidade === "TCI" ? "Número do processo" : "Número ou título"}
-       <input type="search" value={q} onChange={e => change(Sq, e.target.value)} />
+     <label>Busca geral
+       <input type="search" value={q} maxLength={200}
+         placeholder={op.data?.busca_autoria ? "Título, pedido, protocolo ou nome" : "Pedido, título ou instituição"}
+         onChange={e => change(Sq, e.target.value)} />
      </label>
      <label>Ano inicial
        <input type="number" min="1000" max="9999" value={de} onChange={e => change(Sde, e.target.value)} />
@@ -103,6 +131,29 @@ export function CatalogoPI({instituicaoPerfil,modalidade="PTN",tituloSecundario=
      <label>Ano final
        <input type="number" min="1000" max="9999" value={ate} onChange={e => change(Sate, e.target.value)} />
      </label>
+     {inst && <>
+       <label className={styles.instituicao}>{instituicaoPerfil ? "Também vinculada a" : "Segunda instituição"}
+         <select value={instituicaoAdicional} onChange={e => change(setInstituicaoAdicional, e.target.value)}>
+           <option value="">Selecione, se desejar</option>
+           {op.data?.instituicoes.filter(r => r.id !== inst).map(r =>
+             <option key={r.id} value={r.id}>{r.sigla} · {r.nome}</option>)}
+         </select>
+       </label>
+       {instituicaoAdicional && !instituicaoPerfil && <label>Combinar instituições
+         <select value={combinar} onChange={e => { setCombinar(e.target.value === "TODAS" ? "TODAS" : "QUALQUER"); Spag(1); Spid(""); }}>
+           <option value="QUALQUER">Qualquer uma</option>
+           <option value="TODAS">Somente em comum</option>
+         </select>
+       </label>}
+     </>}
+     {op.data?.busca_autoria && <>
+       <label>Autor ou inventor
+         <input type="search" value={autor1} maxLength={120} placeholder="Pelo menos 3 caracteres" onChange={e => change(setAutor1, e.target.value)} />
+       </label>
+       <label>Segundo autor ou inventor
+         <input type="search" value={autor2} maxLength={120} placeholder="Em coautoria no mesmo pedido" onChange={e => change(setAutor2, e.target.value)} />
+       </label>
+     </>}
      <label>{cfg.classificacao}
        <select value={classe} disabled={!op.data?.classificacoes.length} onChange={e => change(Sclasse, e.target.value)}>
          <option value="">{op.data && !op.data.classificacoes.length ? "Sem classificação disponível" : "Todas as classificações"}</option>
@@ -193,16 +244,24 @@ export function CatalogoPI({instituicaoPerfil,modalidade="PTN",tituloSecundario=
    </div>
  </fieldset>
  {err?<div role="alert" className="jd-error"><p>{err}</p><button onClick={()=>{resumo.retry();list.retry();op.retry();}}>Tentar novamente</button></div>:<>
- <details className="jd-processo-secao"><summary>Indicadores e séries</summary>
+ <details className="jd-processo-secao"><summary>Dados Gráficos</summary>
  {resumo.data ? <><IndicadorAtos atos={resumo.data.atos_observados} pedidos={vinculosPendentes ? null : resumo.data.pedidos_no_filtro}
-   selecionarAno={vinculosPendentes ? undefined : ano=>{setSomenteAtos(true);change(SevAno,String(ano));}} /><details><summary>{somenteAtos ? "Ano de entrada dos processos com ato" : "Série por ano de entrada no INPI"}</summary><div className="jd-patentes-serie">{resumo.data.series.map(s=><button key={s.ano??"sem-ano"} onClick={()=>{const ano=s.ano ? String(s.ano) : "";Sde(ano);Sate(ano);Scob(ano ? "" : "SEM_ANO");Spag(1);Spid("");}}>{s.ano??"Sem ano"}: <strong>{s.total}</strong></button>)}</div><p>Mesmos filtros da lista. A série conta processos; categorias e instituições podem se sobrepor.</p></details>
+   selecionarAno={vinculosPendentes ? undefined : ano=>{setSomenteAtos(true);change(SevAno,String(ano));}} />
+   <details><summary>{somenteAtos ? "Ano de entrada dos processos com ato" : "Série por ano de entrada no INPI"}</summary>
+     {resumo.data.series.length ? <GraficoAnual itens={resumo.data.series} rotulo="Série por ano de entrada no INPI"
+       selecionar={anoEntrada => {
+         const ano = anoEntrada === null ? "" : String(anoEntrada);
+         Sde(ano); Sate(ano); Scob(ano ? "" : "SEM_ANO"); Spag(1); Spid("");
+       }} /> : <p>Sem série disponível neste filtro.</p>}
+     <p>Mesmos filtros da lista. A série conta processos; categorias e instituições podem se sobrepor.</p>
+   </details>
  <p>{resumo.data.compartilhados_no_filtro.toLocaleString("pt-BR")} processos compartilhados neste filtro.</p>
  {!!resumo.data?.territorios.length && <details><summary>Processos por território validado</summary>
    <div className="jd-patentes-serie">{resumo.data.territorios.map(t=><button key={t.nome} type="button" onClick={()=>change(Sti,t.nome)}>{t.nome} · {t.total}</button>)}</div>
  </details>}
- </> : <p role="status">Consultando indicadores…</p>}
+ </> : <p role="status">Consultando dados gráficos…</p>}
  </details>
- {list.data?<><h2>Processos encontrados ({list.data.total})</h2>{!list.data.total&&<p>{somenteAtos ? "Sem processo com ato documentado neste filtro. Consulte o período da fonte em Indicadores e séries." : "Sem ocorrência elegível neste filtro. Isso não comprova ausência de produção ou atividade institucional."}</p>}<ListaProcessosPI itens={list.data.items} abrir={Spid} rotulo={modalidade === "PTN" ? "Patentes encontradas" : cfg.titulo} /><nav className="jd-pagination" aria-label="Paginação de processos"><button disabled={pagina===1} onClick={()=>Spag(p=>p-1)}>Anterior</button><span>Página {pagina} de {Math.max(1,Math.ceil(list.data.total/20))}</span><button disabled={pagina*20>=list.data.total} onClick={()=>Spag(p=>p+1)}>Próxima</button></nav></>:<p role="status">Consultando lista…</p>}</>}
+ {list.data?<><h2>Processos encontrados ({list.data.total})</h2>{!list.data.total&&<p>{somenteAtos ? "Sem processo com ato documentado neste filtro. Consulte o período da fonte em Dados Gráficos." : "Sem ocorrência elegível neste filtro. Isso não comprova ausência de produção ou atividade institucional."}</p>}<ListaProcessosPI itens={list.data.items} abrir={Spid} rotulo={modalidade === "PTN" ? "Patentes encontradas" : cfg.titulo} /><nav className="jd-pagination" aria-label="Paginação de processos"><button disabled={pagina===1} onClick={()=>Spag(p=>p-1)}>Anterior</button><span>Página {pagina} de {Math.max(1,Math.ceil(list.data.total/20))}</span><button disabled={pagina*20>=list.data.total} onClick={()=>Spag(p=>p+1)}>Próxima</button></nav></>:<p role="status">Consultando lista…</p>}</>}
  {pid&&<DetalheProcessoPI key={pid} pid={pid} base={base} titulo={cfg.titulo} filtros={params.toString()} fechar={()=>{Spid("");requestAnimationFrame(()=>document.getElementById(`abrir-${pid}`)?.focus());}}/>}
  </section>;
 }

@@ -1,3 +1,5 @@
+import { GraficoAnual } from "@/components/grafico-anual";
+
 export type AtosObservados = {
   rotulo: string;
   total: number | null;
@@ -36,9 +38,7 @@ export function IndicadorAtos({ atos, pedidos, selecionarAno }: {
     <p>{atos.limite} As contagens indicam publicações observadas e não determinam vigência atual.</p>
     {!!atos.processos_com_codigo_sem_data && <p>{atos.processos_com_codigo_sem_data} processo(s) com código verificado e despacho sem data utilizável, fora da contagem desse ato.</p>}
     {!!atos.series.length && <details><summary>Série por ano de publicação do ato</summary>
-      <div className="jd-patentes-serie">{atos.series.map(s => selecionarAno ? <button type="button" key={s.ano} onClick={() => selecionarAno(s.ano)}>
-        {s.ano} · <strong>{s.total}</strong>
-      </button> : <span key={s.ano}>{s.ano} · {s.total}</span>)}</div>
+      <GraficoAnual itens={atos.series} rotulo="Série por ano de publicação do ato" selecionar={selecionarAno} />
       <p>Cada processo conta uma vez no total do filtro e pode aparecer em mais de um ano.</p>
     </details>}
     <details><summary>Códigos e referências do INPI</summary>

@@ -20,6 +20,11 @@
   margin: 0 0 1rem;
 }
 
+.apresentacao { width: min(100%, 62rem); justify-self: center; text-align: center; }
+.apresentacao h1 { text-wrap: balance; }
+.apresentacao h1 span { color: var(--blue); }
+.apresentacao > p { margin: 0; font-size: clamp(1rem, 1.3vw, 1.13rem); }
+
 .hero p, .panorama > p {
   color: var(--muted);
   line-height: 1.55;
@@ -45,13 +50,15 @@
   min-width: 0;
   min-height: 44px;
   padding: .6rem;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: .4rem;
   background: white;
   color: var(--ink);
 }
-.busca input { border: 0; }
 .busca button { min-height: 44px; padding: .55rem .8rem; white-space: nowrap; }
+.atalhos { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; margin-top: .85rem; }
+.atalhos a { padding: .4rem .75rem; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--blue); font-weight: 650; }
+.atalhos a:hover { border-color: var(--blue); background: var(--blue-soft); }
 
 .destaqueTerritorial {
   background: white;
@@ -124,7 +131,7 @@
 .gradePanorama { grid-auto-rows: 1fr; }
 .indicador { display: flex; flex-direction: column; min-width: 0; }
 .indicador .cartaoIndicador { flex: 1; align-content: stretch; }
-.cartaoIndicador > span:last-child { align-self: stretch; grid-template-rows: auto auto 1fr auto; }
+.cartaoIndicador > span:last-child { align-self: stretch; grid-template-rows: auto auto 1fr; }
 
 @media (max-width: 1050px) {
   .hero { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
@@ -133,7 +140,6 @@
 
 @media (max-width: 650px) {
   .busca { grid-template-columns: minmax(0, 1fr); }
-  .campoBusca { grid-column: 1 / -1; padding: 0; }
+  .campoBusca { grid-column: 1 / -1; padding: 0 .3rem; gap: .35rem; }
   .busca input { border: 1px solid var(--line); }
-  .campoBusca svg { display: none; }
 }

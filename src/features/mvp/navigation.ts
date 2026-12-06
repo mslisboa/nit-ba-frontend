@@ -1,17 +1,18 @@
 export const navegacaoMvp = [
   { titulo: "Principal", links: [
-    { href: "/", label: "Início", icone: "inicio" },
+    { href: "/", label: "Página inicial", icone: "inicio" },
+    { href: "/pesquisar-com-ia", label: "Pesquisar com IA", icone: "ia" },
     { href: "/o-que-e-nit", label: "O que é um NIT?", icone: "guia" },
   ] },
   { titulo: "Ecossistema", links: [
     { href: "/instituicoes", label: "NITs e Instituições", icone: "rede" },
-    { href: "/pesquisadores", label: "Pesquisadores", icone: "pessoas" },
+    { href: "/pesquisadores", label: "Criadores", icone: "pessoas" },
   ] },
   { titulo: "Inovação", links: [
     { href: "/propriedade-intelectual", label: "Propriedade intelectual", icone: "pi" },
   ] },
   { titulo: "Dados", links: [
-    { href: "/indicadores", label: "Indicadores", icone: "fontes" },
+    { href: "/indicadores", label: "Dados Gráficos", icone: "fontes" },
     { href: "/cobertura", label: "Fontes e cobertura", icone: "fontes" },
   ] },
 ] as const;

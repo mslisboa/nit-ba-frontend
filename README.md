@@ -26,12 +26,30 @@ O comando é executado na raiz do repositório e abre a interface integrada.
 Na primeira visita, a interface abre com uma amostra pública da BADEPI v12
 extraída do JD Local em 24/11/2026. São 11 instituições, dois campi e 63 processos
 selecionados, com filtros, séries e exportação CSV coerentes com a amostra.
-Esse modo funciona somente com o frontend.
+A busca e os gráficos comparativos por instituição usam os mesmos dados da
+amostra. Esse modo funciona somente com o frontend. A tela Pesquisar com IA
+está disponível para prévia, com envio desabilitado até a integração da MarIA.
 
 O botão **Abrir sem amostra** troca para a API do JD em `127.0.0.1:43121`,
 na máquina em que o servidor Next.js roda. O modo sinaliza indisponibilidade
 quando a API JD está desligada. A integração com a API do Matheus permanece
 pendente do contrato de dados após a transformação.
+
+### Alinhamento com o modelo do backend
+
+- O perfil separa o NIT cadastrado, quando fornecido, da descrição da estrutura
+  de inovação. A amostra conserva a descrição original e os links documentados.
+- A presença é apresentada por município. A amostra inclui os campi já
+  vinculados às instituições e conserva seus perfis para consulta.
+- O detalhe separa participação institucional de validação do vínculo NIT–PI.
+  O método `VINCULO_INSTITUICAO` indica como o vínculo candidato foi identificado.
+  O status de validação permanece próprio de cada vínculo.
+- A aba Criadores aguarda a consulta do SIMCC pela API. As séries da amostra
+  permanecem por ano de entrada. A integração deve preservar a diferença entre
+  ano de entrada e data de depósito.
+
+Os campos de apresentação `nit`, `presencas` e `vinculos_nit_pi` são
+opcionais. O formato e os endpoints da API compartilhada aguardam definição.
 
 ## Variáveis de ambiente
 

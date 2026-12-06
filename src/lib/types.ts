@@ -6,6 +6,11 @@ export type Instituicao = { id: string; sigla: string; nome: string; tipo: strin
 export type CampusEncontrado = Pick<Instituicao, "sigla" | "nome" | "municipio">;
 export type Lista = { items: Instituicao[]; total: number; pagina: number; por_pagina: number; municipios: string[]; campi_encontrados: Record<string, CampusEncontrado[]> };
 export type ReferenciaTerritorial = { id: string; sigla: string; nome: string; municipio: string; estrutura: string | null };
+export type PresencaInstitucional = {
+  municipio: string; uf: string; tipo_localizacao: string; territorio?: string; fonte?: string;
+  unidade?: Pick<Instituicao, "id" | "nome">;
+};
+export type NitInstitucional = { id: string; nome: string; url?: string };
 export type PresencaTerritorialData = {
   items: (Omit<ReferenciaTerritorial, "estrutura"> & { tipo: string; territorio: string; fonte: string })[];
   referencias: ReferenciaTerritorial[];
@@ -13,6 +18,8 @@ export type PresencaTerritorialData = {
   fora_bahia: number;
 };
 export type PerfilData = { instituicao: Instituicao; series: { modalidade: string; ano_entrada: string; processos: number }[];
+  nit?: NitInstitucional | null;
+  presencas?: PresencaInstitucional[];
   evidencias: { id: string; natureza: string; periodo: string; fonte: string; resumo: string; acesso: string; limite: string; execucao_comprovada: boolean; papel: string; vinculo_processo: string }[];
   estruturas_historicas: { nome: string; periodo: string; fonte: string }[];
   pendencias: { campo: string; situacao: string; fonte_necessaria: string }[] };

@@ -3,11 +3,13 @@
 export const linksInstitucionais: Record<string, {
   instituicao: string;
   inovacao?: string;
+  inicioInovacao?: string;
   nitDocumentado?: boolean;
 }> = {
   "UFBA": {
     "instituicao": "https://ufba.br/",
-    "inovacao": "https://nit.ufba.br/"
+    "inovacao": "https://nit.ufba.br/apresentacao",
+    "inicioInovacao": "https://nit.ufba.br/"
   },
   "IFBA": {
     "instituicao": "https://portal.ifba.edu.br/",
@@ -28,7 +30,8 @@ export const linksInstitucionais: Record<string, {
   },
   "UEFS": {
     "instituicao": "https://www.uefs.br/",
-    "inovacao": "https://inova.uefs.br/inovauefs/institucional"
+    "inovacao": "https://inova.uefs.br/inovauefs/institucional",
+    "inicioInovacao": "https://inova.uefs.br/inicio"
   },
   "UESC": {
     "instituicao": "https://www.uesc.br/",

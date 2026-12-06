@@ -20,10 +20,10 @@
 .topo {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  padding: 18px 22px 0;
 }
 
-.topo { position: relative; padding: 20px 22px 0; justify-content: center; }
 .logo {
   display: grid;
   place-items: center;
@@ -34,15 +34,16 @@
   color: var(--blue);
 }
 .logo img { width: 100%; height: 60px; object-fit: contain; }
+.cartao:not(.compacto) .logo { height: 100px; }
+.cartao:not(.compacto) .logo img { height: 90px; }
 .cartao .logo img { transition: transform .18s ease; }
-.tipo { position: absolute; right: 14px; top: 12px; padding: 5px 9px; border-radius: 1rem; background: var(--blue-soft); color: var(--ink); font-size: 11px; font-weight: 650; }
 .corpo { flex: 1; padding: 16px 22px 20px; }
 .sigla { color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
 .corpo h3 { margin: .35rem 0 .85rem; font-size: 1.22rem; line-height: 1.35; }
 
-.estrutura { display: grid; gap: .36rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 9px; background: #f6f9fd; }
-.estrutura > span { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; }
-.estrutura strong { line-height: 1.4; overflow-wrap: anywhere; }
+.estrutura { display: flex; align-items: center; gap: .65rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 9px; background: #f6f9fd; }
+.estrutura img { flex: none; width: 60px; height: 36px; object-fit: contain; }
+.estrutura strong { min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
 
 .medidas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 15px 0 0; }
 .medidas > div { padding: .65rem .24rem; border-top: 1px solid var(--line); text-align: center; }
@@ -60,10 +61,10 @@
 .compacto { display: grid; grid-template-columns: clamp(56px, 12%, 145px) minmax(0, 1fr); align-items: center; padding: 14px; border-radius: 12px; }
 .compacto .topo { padding: 0; }
 .compacto .logo { padding-inline: 4px; }
-.compacto .tipo { display: none; }
 .compacto .corpo { min-width: 0; padding: 0 0 0 12px; }
 .compacto .corpo h3 { margin: .2rem 0 .45rem; font-size: 1.08rem; }
 .compacto .estrutura { padding: .4rem .62rem; }
+.compacto .estrutura img { width: 44px; height: 28px; }
 .compacto .localizacao { margin-top: 7px; }
 .compacto .medidas { margin-top: 8px; }
 .compacto .medidas > div { padding-block: .45rem; }

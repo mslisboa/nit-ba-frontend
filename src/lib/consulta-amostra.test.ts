@@ -29,4 +29,35 @@ describe("amostra pública do JD", () => {
       expect((await consulta(["patentes", pedido.processo_id], filtros).json()).processo.numero_original).toBe(pedido.numero_original);
     }
   });
+
+  it("mostra o município do campus no perfil da instituição e preserva os pedidos da unidade", async () => {
+    const { items } = await consulta(["instituicoes"], "q=IFBA").json();
+    const ifba = items.find((i: { sigla: string }) => i.sigla === "IFBA");
+    const perfil = await consulta(["instituicoes", ifba.id]).json();
+    expect(perfil.presencas).toEqual([
+      expect.objectContaining({ municipio: "Salvador", uf: "BA" }),
+      expect.objectContaining({ municipio: "Santo Antônio de Jesus", tipo_localizacao: "CAMPUS", unidade: expect.any(Object) }),
+    ]);
+    const campusId = perfil.presencas[1].unidade.id;
+    const campus = await consulta(["instituicoes", campusId]).json();
+    const pedidos = await consulta(["patentes"], `instituicao=${campusId}`).json();
+    expect(campus.instituicao.sigla).toBe("IFBA-SAJ");
+    expect(campus.presencas).toHaveLength(1);
+    expect(campus.series.filter((s: { modalidade: string }) => s.modalidade === "PTN")
+      .reduce((total: number, s: { processos: number }) => total + s.processos, 0)).toBe(pedidos.total);
+  });
+
+  it("compara instituições sem duplicar pedidos compartilhados no total", async () => {
+    const resumo = await consulta(["patentes", "resumo"], "por_instituicao=true").json();
+    const grupos = resumo.pedidos_por_vinculo as { total: number; instituicoes: string[] }[];
+    const compartilhado = grupos.find(g => g.instituicoes.length > 1)!;
+    const [primeira, segunda] = compartilhado.instituicoes;
+    expect(grupos.reduce((total, grupo) => total + grupo.total, 0)).toBe(resumo.total);
+    expect(resumo.series_institucionais[primeira].pedidos.length).toBeGreaterThan(0);
+    const filtrado = await consulta(["patentes", "resumo"], `por_instituicao=true&ocultar_instituicao=${primeira}`).json();
+    expect(filtrado.series_institucionais[primeira].pedidos).toEqual([]);
+    expect(filtrado.total).toBe(grupos.filter(g => g.instituicoes.some(id => id !== primeira)).reduce((total, g) => total + g.total, 0));
+    const intersecao = await consulta(["patentes"], `instituicao=${primeira}&instituicao_adicional=${segunda}&combinar_instituicoes=TODAS`).json();
+    expect(intersecao.total).toBe(grupos.filter(g => g.instituicoes.includes(primeira) && g.instituicoes.includes(segunda)).reduce((total, g) => total + g.total, 0));
+  });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BuscaGeral } from "./busca-geral";
 import { useConsulta } from "@/hooks/use-consulta";
 import { numero } from "@/lib/apresentacao";
 import type { PresencaTerritorialData } from "@/lib/types";
@@ -12,7 +13,7 @@ import geral from "./visao-geral.module.css";
 
 function Indicador({ destino, valor, repetir, ...medida }: {
   destino: string; valor: string; repetir?: () => void;
-  rotulo: string; icone: string; detalhe: string; fonte: string;
+  rotulo: string; icone: string; detalhe: string;
 }) {
   return <article className={styles.indicador}>
     <Link className={`${geral.medida} ${styles.cartaoIndicador}`} href={destino}>
@@ -49,14 +50,14 @@ function Panorama() {
   return <section className={styles.panorama} aria-labelledby="titulo-panorama">
     <h2 id="titulo-panorama">Panorama do recorte</h2>
     <div className={`${geral.gradeMedidas} ${styles.gradePanorama}`}>
-      <Indicador rotulo="NITs" icone="NIT" destino="/instituicoes" detalhe="Instituições com NIT ou estrutura de inovação documentada" fonte="Cadastro institucional do JD"
+      <Indicador rotulo="NITs" icone="NIT" destino="/instituicoes" detalhe="Instituições com NIT ou estrutura de inovação documentada"
         valor={valorIndicador(nits.data?.total, nits.erro)} repetir={nits.erro ? nits.repetir : undefined} />
-      <Indicador rotulo="Instituições" icone="I" destino="/instituicoes" detalhe="Referências institucionais mapeadas" fonte="Cadastro institucional do JD"
+      <Indicador rotulo="Instituições" icone="I" destino="/instituicoes" detalhe="Referências institucionais mapeadas"
         valor={valorIndicador(instituicoes.data?.total, instituicoes.erro)} repetir={instituicoes.erro ? instituicoes.repetir : undefined} />
-      <Indicador rotulo="Territórios com presença" icone="BA" destino="/#presenca-territorial" detalhe="Com vínculo publicado de sede, campus ou unidade" fonte="Cadastro territorial do JD"
+      <Indicador rotulo="Territórios com presença" icone="BA" destino="/#presenca-territorial" detalhe="Com vínculo publicado de sede, campus ou unidade"
         valor={territorios.data ? `${totalTerritorios} de ${mapa.length}` : valorIndicador(undefined, territorios.erro)} repetir={territorios.erro ? territorios.repetir : undefined} />
-      <Indicador rotulo="Pesquisadores" icone="P" destino="/pesquisadores" detalhe="Catálogo de pesquisadores pendente de integração" fonte="Fonte prevista · SIMCC" valor="A integrar" />
-      <Indicador rotulo="Ativos de PI" icone="PI" destino="/propriedade-intelectual" detalhe="Pedidos de patentes, software, marcas e desenhos industriais no recorte baiano" fonte="BADEPI v12 · INPI"
+      <Indicador rotulo="Criadores" icone="C" destino="/pesquisadores" detalhe="Catálogo de criadores pendente de integração" valor="A integrar" />
+      <Indicador rotulo="Ativos de PI" icone="PI" destino="/propriedade-intelectual" detalhe="Pedidos de patentes, software, marcas e desenhos industriais no recorte baiano"
         valor={valorIndicador(totalPi, falhasPi[0]?.erro)} repetir={falhasPi.length ? () => falhasPi.forEach(modalidade => modalidade.repetir()) : undefined} />
     </div>
   </section>;
@@ -65,15 +66,17 @@ function Panorama() {
 export function Inicio() {
   return <div className={styles.inicio}>
     <section className={styles.hero}>
-      <div>
-        <h1>Ecossistema de inovação da Bahia</h1>
-        <form className={styles.busca} action="/instituicoes" method="get" role="search">
-          <label className={styles.campoBusca}>
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
-            <input aria-label="Buscar instituição, NIT ou campus" type="search" name="q" placeholder="Busque por NIT, instituição, campus ou município" maxLength={160} />
-          </label>
-          <button className="jd-button" type="submit">Explorar a base</button>
-        </form>
+      <div className={styles.apresentacao}>
+        <h1>Explore a <span>inovação na Bahia</span></h1>
+        <p>Encontre NITs e instituições ou consulte os pedidos de propriedade intelectual.</p>
+        <BuscaGeral />
+        <nav className={styles.atalhos} aria-label="Atalhos por categoria">
+          <Link href="/instituicoes">Instituições</Link>
+          <Link href="/pesquisadores">Criadores</Link>
+          <Link href="/propriedade-intelectual?modalidade=PTN#consulta-pi">Patentes</Link>
+          <Link href="/propriedade-intelectual?modalidade=PRG#consulta-pi">Programas de computador</Link>
+          <Link href="/propriedade-intelectual?modalidade=MRC#consulta-pi">Marcas</Link>
+        </nav>
       </div>
       <aside className={styles.destaqueTerritorial}>
         <div className={styles.orbita} aria-hidden="true">

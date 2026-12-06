@@ -43,7 +43,7 @@ function CartaoModalidade({ rotulo, icone, indicador, selecionada, selecionar, p
   return <button type="button" className={styles.medida} aria-label={rotulo}
     aria-describedby={`${medidaId}-valor ${medidaId}-detalhe`}
     aria-pressed={selecionada} aria-controls={painel} onClick={selecionar}>
-    <MedidaGeral id={medidaId} icone={icone} valor={indicador.valor} rotulo={rotulo} detalhe={indicador.detalhe} fonte="BADEPI v12 · INPI" />
+    <MedidaGeral id={medidaId} icone={icone} valor={indicador.valor} rotulo={rotulo} detalhe={indicador.detalhe} />
   </button>;
 }
 
