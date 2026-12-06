@@ -414,10 +414,10 @@ export function Cobertura() {
   if (!data) return <Mensagem erro={erro} repetir={repetir} />;
   if (data.ambiente === "AMOSTRA") return <section className="jd-panel">
     <h1>Fontes e cobertura</h1>
-    <h2>Amostra do JD Local</h2>
+    <h2>Recorte público do JD</h2>
     <p>{data.referencias} referências institucionais e {data.processos} pedidos selecionados da BADEPI v12 · INPI.</p>
-    <p>Foram escolhidos até dois pedidos por referência e modalidade, quando disponíveis. Um mesmo processo pode aparecer em perfis diferentes e é contado uma vez no catálogo geral.</p>
-    <p>Os indicadores de PI, as listas e os CSVs refletem a mesma amostra. As lacunas de dados e de cobertura permanecem identificadas.</p>
+    <p>Um mesmo processo pode aparecer em perfis diferentes e é contado uma vez no catálogo geral.</p>
+    <p>Os indicadores de PI, as listas e os CSVs usam a mesma exportação. As lacunas de dados e de cobertura permanecem identificadas.</p>
     <ul>{data.limites.map(limite => <li key={limite}>{limite}</li>)}</ul>
   </section>;
   const extraidos = data.datasets.filter(d => d.estado === "PROJETADO").length;

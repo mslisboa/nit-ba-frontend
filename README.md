@@ -21,19 +21,25 @@ npm run dev
 A aplicação fica disponível em [http://localhost:3000](http://localhost:3000).
 O comando é executado na raiz do repositório e abre a interface integrada.
 
-### Amostragem local
+### Recorte público do JD
 
-Na primeira visita, a interface abre com uma amostra pública da BADEPI v12
-extraída do JD Local em 24/11/2026. São 11 instituições, dois campi e 63 processos
-selecionados, com filtros, séries e exportação CSV coerentes com a amostra.
-A busca e os gráficos comparativos por instituição usam os mesmos dados da
-amostra. Esse modo funciona somente com o frontend. A tela Pesquisar com IA
+Na primeira visita, a interface abre com o recorte público da BADEPI v12
+exportado do JD Local em 06/12/2026. São 11 instituições, dois campi e 1.336
+processos, incluindo 665 patentes, 482 programas de computador, 137 marcas e
+52 desenhos industriais. A busca, os filtros, os gráficos por instituição e
+os CSVs usam a mesma cópia. Esse modo funciona somente com o frontend.
+A tela Pesquisar com IA
 está disponível para prévia, com envio desabilitado até a integração da MarIA.
 
-O botão **Abrir sem amostra** troca para a API do JD em `127.0.0.1:43121`,
-na máquina em que o servidor Next.js roda. O modo sinaliza indisponibilidade
-quando a API JD está desligada. A integração com a API do Matheus permanece
-pendente do contrato de dados após a transformação.
+No rodapé do menu lateral, **API JD** abre o recorte público por padrão. No computador do JD, o atalho
+`Iniciar consulta JD.bat` executa este mesmo frontend pela raiz com `JD_DADOS=local`
+e acesso à API JD em `127.0.0.1:43121`. O cabeçalho indica **Banco local completo**.
+Esse modo requer a API JD e deve ser executado com o frontend vinculado a
+`127.0.0.1`.
+
+**API M** consulta os catálogos e os totais publicados pelo backend do Mateus.
+Por padrão, o Next.js procura `http://127.0.0.1:8000/api/v1` na máquina do servidor.
+Em Docker ou com a API em outro endereço, configure `M_API_URL` no servidor Next.js.
 
 ### Alinhamento com o modelo do backend
 
@@ -56,7 +62,9 @@ opcionais. O formato e os endpoints da API compartilhada aguardam definição.
 | Variável | Descrição |
 |---|---|
 | `NEXT_PUBLIC_API_URL` | URL base da API FastAPI do backend (ex.: `http://localhost:8000/api/v1`) |
-| `JD_API_URL` | Endereço da API do JD no modo sem amostra. Usa e aceita apenas `http://127.0.0.1:43121`. |
+| `JD_API_URL` | Endereço da API do JD no modo de banco completo. Usa e aceita apenas `http://127.0.0.1:43121`. |
+| `JD_DADOS` | Use `local` no computador do JD para consultar o banco completo. Quando ausente, a API JD usa a amostra. |
+| `M_API_URL` | Endereço do backend do Mateus acessível ao servidor Next.js, com o prefixo `/api/v1`. |
 
 - Copie `.env.example` para `.env.local` e ajuste conforme o ambiente.
 - **Importante:** no Next.js, variáveis `NEXT_PUBLIC_` são incorporadas ao

@@ -25,41 +25,34 @@ function Icone({ nome }: { nome: keyof typeof icones }) {
 
 export function Frame({ children, comAmostra, dataAmostra }: { children: ReactNode; comAmostra: boolean; dataAmostra: string }) {
   const path = usePathname();
+  const apiM = path === "/api-m";
+  const inicio = apiM ? "/api-m" : "/";
   const [recolhida, setRecolhida] = useState(false);
   const [menuDaPagina, setMenuDaPagina] = useState<string | null>(null);
   const aberto = menuDaPagina === path;
 
-  function alternarDados() {
-    document.cookie = `jd-dados=${comAmostra ? "api" : "amostra"}; Path=/; SameSite=Lax; Max-Age=2592000`;
-    window.location.reload();
-  }
-
   return <>
     <a className={styles.pular} href="#conteudo">Ir para o conteúdo</a>
     <header className={styles.cabecalho}>
-      <Link id="inicio-jd" className={styles.marcas} href="/" aria-label="Observatório de CT&I da Bahia · Início">
+      <Link id="inicio-jd" className={styles.marcas} href={inicio} aria-label="Observatório de CT&I da Bahia · Início">
         <Image className={styles.governo} src="/logos/governo-bahia.jpeg" alt="Governo da Bahia · Secretaria de Ciência, Tecnologia e Inovação" width={142} height={50} unoptimized />
         <span className={styles.divisor} aria-hidden="true" />
         <Image className={styles.observatorio} src="/logos/observatorio.png" alt="Observatório" width={126} height={38} unoptimized />
         <Image className={styles.cti} src="/logos/observatorio-cti.png" alt="Observatório de CT&I da Bahia" width={150} height={40} unoptimized />
       </Link>
-      <span className={styles.versao}>{comAmostra ? "Amostragem local" : "JD Local · API"}</span>
       <div className={styles.acoes}>
-        <Link className={styles.recorte} href="/cobertura">
-          <strong>{comAmostra ? "Data da amostra" : "Recorte baiano"}</strong>
-          <small>{comAmostra ? dataAmostra.split("-").reverse().join("/") : "BADEPI v12 · INPI"}</small>
-        </Link>
-        <button className={styles.console} type="button" onClick={alternarDados}
-          title={comAmostra ? "Consultar a API local do JD" : "Usar os dados públicos incluídos no protótipo"}>
-          {comAmostra ? "Abrir sem amostra" : "Abrir com amostra"}
-        </button>
+        {apiM ? <span className={styles.recorte}><strong>Base do Mateus</strong></span>
+          : <Link className={styles.recorte} href="/cobertura">
+            <strong>{comAmostra ? "Recorte público do JD" : "Banco local completo"}</strong>
+            <small>{comAmostra ? dataAmostra.split("-").reverse().join("/") : "BADEPI v12 · INPI"}</small>
+          </Link>}
       </div>
     </header>
 
     <div className={styles.layout} data-recolhida={recolhida}>
       <aside className={styles.lateral}>
         <div className={styles.lateralTopo}>
-          <Link href="/" className={styles.marcaNit} aria-label="Página inicial de NITs" title="Página inicial de NITs">
+          <Link href={inicio} className={styles.marcaNit} aria-label="Página inicial de NITs" title="Página inicial de NITs">
             <Image src="/logos/nit.webp" alt="" width={38} height={42} unoptimized />
             <strong>NITs</strong>
           </Link>
@@ -73,7 +66,9 @@ export function Frame({ children, comAmostra, dataAmostra }: { children: ReactNo
             onClick={() => setMenuDaPagina(aberto ? null : path)}>Menu</button>
         </div>
         <nav id="navegacao-jd" className={styles.navegacao} aria-label="Navegação principal" data-aberto={aberto}>
-          {navegacaoMvp.map(grupo => <div key={grupo.titulo} className={styles.grupo}>
+          {apiM ? <div className={styles.grupo}>
+            <Link href="/api-m" aria-current="page"><span className={styles.navIcone}><Icone nome="inicio" /></span><span className={styles.navTexto}>Consulta API M</span></Link>
+          </div> : navegacaoMvp.map(grupo => <div key={grupo.titulo} className={styles.grupo}>
             <p>{grupo.titulo}</p>
             {grupo.links.map(({ href, label, icone }) => <Link key={href} href={href} title={recolhida ? label : undefined}
               aria-label={label} aria-current={rotaAtiva(path, href) ? "page" : undefined} onClick={() => setMenuDaPagina(null)}>
@@ -83,13 +78,16 @@ export function Frame({ children, comAmostra, dataAmostra }: { children: ReactNo
           </div>)}
         </nav>
         <Acessibilidade />
-        <div className={styles.ambiente}>JD LOCAL</div>
+        <nav className={styles.fontes} aria-label="Fonte dos dados">
+          <Link href="/api-m" prefetch={false} aria-current={apiM ? "true" : undefined}>API M</Link>
+          <Link href="/" aria-current={!apiM ? "true" : undefined}>API JD</Link>
+        </nav>
       </aside>
       <div className={`workspace ${styles.conteudo}`}>
         <main id="conteudo" tabIndex={-1}>{children}</main>
         <footer className={`module-footer ${styles.rodape}`}>
-          <div><strong>Observatório de CT&I da Bahia</strong><small>Consulta local · fontes e dados do JD</small></div>
-          <Link href="/cobertura">Fontes e cobertura</Link>
+          <div><strong>Observatório de CT&I da Bahia</strong><small>{apiM ? "Dados da API do Mateus" : "Consulta local · fontes e dados do JD"}</small></div>
+          {!apiM && <Link href="/cobertura">Fontes e cobertura</Link>}
         </footer>
       </div>
     </div>

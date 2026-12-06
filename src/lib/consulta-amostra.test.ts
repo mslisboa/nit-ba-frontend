@@ -4,6 +4,27 @@ import { consultarAmostra } from "./consulta-amostra";
 const consulta = (path: string[], params = "") => consultarAmostra(path, new URLSearchParams(params));
 
 describe("amostra pública do JD", () => {
+  it("entrega todo o recorte publicado, com os mesmos totais na lista e no resumo", async () => {
+    const catalogos = [
+      { rota: ["patentes"], total: 665 }, { rota: ["pi-catalogos", "PRG"], total: 482 },
+      { rota: ["pi-catalogos", "MRC"], total: 137 }, { rota: ["pi-catalogos", "DI"], total: 52 },
+      { rota: ["pi-catalogos", "IG"], total: 0 }, { rota: ["pi-catalogos", "TCI"], total: 0 },
+    ];
+    for (const { rota, total } of catalogos) {
+      const lista = await consulta(rota, "por_pagina=100").json();
+      const resumo = await consulta([...rota, "resumo"], "por_instituicao=true").json();
+      expect(lista.total).toBe(total);
+      expect(resumo.total).toBe(total);
+      const ids = new Set<string>();
+      for (let pagina = 1; pagina <= Math.ceil(total / 100); pagina++) {
+        const lote = pagina === 1 ? lista : await consulta(rota, `por_pagina=100&pagina=${pagina}`).json();
+        for (const item of lote.items) ids.add(item.processo_id);
+      }
+      expect(ids.size).toBe(total);
+    }
+    expect((await consulta(["cobertura"]).json()).processos).toBe(1336);
+  });
+
   it("abre os perfis das 11 instituições e dos dois campi", async () => {
     const instituicoes = await consulta(["instituicoes"], "todos=true").json();
     const campi = await consulta(["instituicoes"], "tipo=UNIDADE&todos=true").json();

@@ -22,7 +22,7 @@ const perfis = dados.perfis as unknown as Record<string, Omit<PerfilData, "serie
 const campi = dados.campi as Record<string, CampusEncontrado[]>;
 const modalidades = dados.modalidades as unknown as Record<ModPI, Modalidade>;
 const processos = dados.processos as unknown as Record<ModPI, Registro[]>;
-const aviso = "Amostra de processos públicos da BADEPI v12, com até dois pedidos selecionados por referência e modalidade. As contagens se limitam à amostra.";
+const aviso = "Cópia do recorte público do JD na BADEPI v12. As contagens refletem a edição e os vínculos da data da exportação.";
 export const dataAmostra = dados.data;
 
 const unico = (valores: string[]) => Array.from(new Set(valores)).sort();
@@ -65,7 +65,7 @@ function perfil(id: string) {
   }));
   const totais = selecionados.map(({ modalidade, items }) => ({
     modalidade, escopo: "RECORTE_BA", papel: "CONSOLIDADO", processos: items.length || null,
-    estado: items.length ? "PILOTO_TECNICO" : "SEM_OCORRENCIA_ELEGIVEL", fonte: "Amostra · BADEPI v12",
+    estado: items.length ? "PILOTO_TECNICO" : "SEM_OCORRENCIA_ELEGIVEL", fonte: "Recorte público do JD · BADEPI v12",
   }));
   const series = selecionados.flatMap(({ modalidade, items }) => serie(items.map(r => r.processo.ano_entrada)).map(({ ano, total }) => ({
     modalidade, ano_entrada: ano === null ? "SEM_ANO" : String(ano), processos: total,
@@ -150,8 +150,8 @@ function consultarPI(codigo: ModPI, operacao: string | undefined, params: URLSea
       ipc: unico(r.classificacoes.filter(c => c.dimensao === "IPC").map(c => c.codigo_original.trim()).filter(Boolean)),
       campos_tecnologicos: unico(r.classificacoes.filter(c => c.dimensao === "CAMPO_TEC")
         .map(c => c.descricao_original?.trim() || c.codigo_original.trim()).filter(Boolean)),
-      etapa_inpi: concessao ? { estado: "CONCESSAO_PUBLICADA", codigo: "16.1", data: concessao.data_publicacao }
-        : { estado: "ETAPA_NAO_CONFIRMADA", codigo: null, data: null },
+      etapa_inpi: processo.etapa_inpi ?? (concessao ? { estado: "CONCESSAO_PUBLICADA", codigo: "16.1", data: concessao.data_publicacao }
+        : { estado: "ETAPA_NAO_CONFIRMADA", codigo: null, data: null }),
     };
   };
 
