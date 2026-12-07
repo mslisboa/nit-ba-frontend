@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { BuscaGeral } from "./busca-geral";
+import { IconeModalidade } from "./icone-modalidade";
+import { IconePanorama, type CategoriaPanorama } from "./icone-panorama";
 import { useConsulta } from "@/hooks/use-consulta";
 import { numero } from "@/lib/apresentacao";
+import type { CatalogoCriadoresData } from "@/lib/criadores";
 import type { PresencaTerritorialData } from "@/lib/types";
 import { PresencaTerritorial } from "./presenca-territorial";
 import { MedidaGeral } from "./visao-geral";
@@ -11,13 +14,13 @@ import mapa from "@/lib/territorios-mapa.json";
 import styles from "./inicio.module.css";
 import geral from "./visao-geral.module.css";
 
-function Indicador({ destino, valor, repetir, ...medida }: {
+function Indicador({ destino, valor, repetir, categoria, ...medida }: {
   destino: string; valor: string; repetir?: () => void;
-  rotulo: string; icone: string; detalhe: string;
+  rotulo: string; categoria: CategoriaPanorama; detalhe: string;
 }) {
   return <article className={styles.indicador}>
     <Link className={`${geral.medida} ${styles.cartaoIndicador}`} href={destino}>
-      <MedidaGeral {...medida} valor={valor} />
+      <MedidaGeral {...medida} icone={<IconePanorama categoria={categoria} />} valor={valor} />
     </Link>
     {repetir && <button type="button" onClick={repetir}>Tentar novamente</button>}
   </article>;
@@ -35,6 +38,7 @@ function valorIndicador(total: number | undefined, erro?: string) {
 function Panorama() {
   const nits = useTotal("instituicoes?estrutura_documentada=true");
   const instituicoes = useTotal("instituicoes");
+  const criadores = useConsulta<Pick<CatalogoCriadoresData, "totais">>("/api/jd/criadores?por_pagina=1");
   const territorios = useConsulta<PresencaTerritorialData>("/api/jd/presenca-territorial");
   const patentes = useTotal("patentes");
   const programas = useTotal("pi-catalogos/PRG");
@@ -50,14 +54,15 @@ function Panorama() {
   return <section className={styles.panorama} aria-labelledby="titulo-panorama">
     <h2 id="titulo-panorama">Panorama do recorte</h2>
     <div className={`${geral.gradeMedidas} ${styles.gradePanorama}`}>
-      <Indicador rotulo="NITs" icone="NIT" destino="/instituicoes" detalhe="Instituições com NIT ou estrutura de inovação documentada"
+      <Indicador rotulo="NITs" categoria="nit-n" destino="/instituicoes" detalhe="Instituições com NIT ou estrutura de inovação documentada"
         valor={valorIndicador(nits.data?.total, nits.erro)} repetir={nits.erro ? nits.repetir : undefined} />
-      <Indicador rotulo="Instituições" icone="I" destino="/instituicoes" detalhe="Referências institucionais mapeadas"
+      <Indicador rotulo="Instituições" categoria="instituicoes" destino="/instituicoes" detalhe="Referências institucionais mapeadas"
         valor={valorIndicador(instituicoes.data?.total, instituicoes.erro)} repetir={instituicoes.erro ? instituicoes.repetir : undefined} />
-      <Indicador rotulo="Territórios com presença" icone="BA" destino="/#presenca-territorial" detalhe="Com vínculo publicado de sede, campus ou unidade"
+      <Indicador rotulo="Territórios com presença" categoria="territorios" destino="/#presenca-territorial" detalhe="Com vínculo publicado de sede, campus ou unidade"
         valor={territorios.data ? `${totalTerritorios} de ${mapa.length}` : valorIndicador(undefined, territorios.erro)} repetir={territorios.erro ? territorios.repetir : undefined} />
-      <Indicador rotulo="Criadores" icone="C" destino="/pesquisadores" detalhe="Catálogo de criadores pendente de integração" valor="A integrar" />
-      <Indicador rotulo="Ativos de PI" icone="PI" destino="/propriedade-intelectual" detalhe="Pedidos de patentes, software, marcas e desenhos industriais no recorte baiano"
+      <Indicador rotulo="Criadores" categoria="criadores" destino="/pesquisadores" detalhe="Nomes documentados em pedidos de propriedade intelectual"
+        valor={valorIndicador(criadores.data?.totais.nomes, criadores.erro)} repetir={criadores.erro ? criadores.repetir : undefined} />
+      <Indicador rotulo="Ativos de PI" categoria="ativos-pi" destino="/propriedade-intelectual" detalhe="Pedidos de patentes, software, marcas e desenhos industriais no recorte baiano"
         valor={valorIndicador(totalPi, falhasPi[0]?.erro)} repetir={falhasPi.length ? () => falhasPi.forEach(modalidade => modalidade.repetir()) : undefined} />
     </div>
   </section>;
@@ -71,11 +76,11 @@ export function Inicio() {
         <p>Encontre NITs e instituições ou consulte os pedidos de propriedade intelectual.</p>
         <BuscaGeral />
         <nav className={styles.atalhos} aria-label="Atalhos por categoria">
-          <Link href="/instituicoes">Instituições</Link>
-          <Link href="/pesquisadores">Criadores</Link>
-          <Link href="/propriedade-intelectual?modalidade=PTN#consulta-pi">Patentes</Link>
-          <Link href="/propriedade-intelectual?modalidade=PRG#consulta-pi">Programas de computador</Link>
-          <Link href="/propriedade-intelectual?modalidade=MRC#consulta-pi">Marcas</Link>
+          <Link href="/instituicoes"><IconePanorama categoria="instituicoes" inline />Instituições</Link>
+          <Link href="/pesquisadores"><IconePanorama categoria="criadores" inline />Criadores</Link>
+          <Link href="/propriedade-intelectual?modalidade=PTN#consulta-pi"><IconeModalidade modalidade="PTN" inline />Patentes</Link>
+          <Link href="/propriedade-intelectual?modalidade=PRG#consulta-pi"><IconeModalidade modalidade="PRG" inline />Programas de computador</Link>
+          <Link href="/propriedade-intelectual?modalidade=MRC#consulta-pi"><IconeModalidade modalidade="MRC" inline />Marcas</Link>
         </nav>
       </div>
       <aside className={styles.destaqueTerritorial}>

@@ -1,6 +1,3 @@
-.barraCatalogo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; color: var(--muted); }
-.barraCatalogo a { color: var(--blue); font-weight: 650; }
-.barraCatalogo a:hover { text-decoration: underline; }
 .filtrosCatalogo:global(.jd-filters) { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .filtrosCatalogo label { min-width: 0; max-width: min(100%, 14rem); }
 .filtrosCatalogo .buscaCatalogo { width: min(100%, 17rem); max-width: 100%; }
@@ -12,7 +9,6 @@
 .visualizacao button[aria-pressed="true"] { color: var(--blue); background: var(--blue-soft); box-shadow: inset 0 0 0 1px var(--blue); }
 .nota { padding: 14px 16px; color: var(--muted); border-left: 3px solid var(--blue); background: var(--blue-soft); }
 .nota summary { color: var(--blue); font-weight: 650; cursor: pointer; }
-.voltar { display: inline-block; margin: 0 0 16px; padding: .65rem 1rem; border: 1px solid var(--blue); border-radius: 8px; background: white; color: var(--blue); font-weight: 650; }
 .perfil {
   margin: calc(-1 * var(--jd-recuo-superior, 0px)) calc(-1 * var(--jd-recuo-lateral, 0px)) 0;
   padding: 28px var(--jd-recuo-lateral, 24px);
@@ -23,22 +19,21 @@
 .conteudoPerfil > div:first-child { width: min(100%, 88px); height: 76px; border: 1px solid var(--line); border-radius: 12px; background: white; }
 .conteudoPerfil > div:first-child img { height: 62px; }
 .perfil h1 { margin: 0 0 .5rem; font-size: clamp(1.85rem, 3vw, 2.75rem); line-height: 1.12; letter-spacing: -.025em; overflow-wrap: anywhere; text-wrap: balance; }
-.destaqueNit { display: inline-flex; align-items: center; gap: .75rem; margin: 0 0 .7rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 10px; background: white; }
-.destaqueNit img { flex: none; width: clamp(68px, 8vw, 104px); height: auto; }
-.logoIndisponivel { display: grid; place-items: center; flex: none; width: clamp(68px, 8vw, 104px); min-height: 52px; padding: 4px; border: 1px dashed var(--line); border-radius: 6px; background: var(--blue-soft); color: var(--muted); font-size: .7rem; line-height: 1.3; text-align: center; }
-.nomeNit { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
-.nomeNit strong { color: var(--ink); font-size: clamp(1.15rem, 1.7vw, 1.55rem); line-height: 1.15; }
-.nomeNit > span { color: var(--muted); font-size: .9rem; font-weight: 400; line-height: 1.35; }
+.destaqueNit { --nit-logo-largura: clamp(68px, 8vw, 104px); --nit-logo-altura: 52px; --nit-descricao-tamanho: .9rem; display: inline-flex; align-items: center; gap: .75rem; margin: 0 0 .7rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 10px; background: white; }
+.destaqueNit img { flex: none; width: var(--nit-logo-largura); height: auto; }
+.destaqueNit strong { color: var(--ink); font-size: clamp(1.15rem, 1.7vw, 1.55rem); line-height: 1.15; }
 a.destaqueNit strong { color: var(--blue); }
 a.destaqueNit:hover strong, a.destaqueNit:focus-visible strong { text-decoration: underline; }
 .conteudoPerfil > a { justify-self: start; padding: .6rem; border: 1px solid var(--blue); border-radius: 8px; background: white; }
 .localizacao { display: flex; flex-wrap: wrap; gap: .35rem; }
 .localizacao span { padding: 5px 8px; border-radius: 6px; background: #fff; color: var(--muted); font-size: .8rem; }
 .secoesPerfil { display: flex; gap: 4px; margin: 20px 0 16px; padding: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); }
-.secoesPerfil button { flex: 0 0 auto; min-height: 44px; padding: .65rem .8rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); font-weight: 650; white-space: nowrap; }
-.secoesPerfil button:hover, .secoesPerfil button[aria-selected="true"] { color: var(--blue); border-color: var(--blue); }
+.abasPerfil { display: flex; gap: 4px; }
+.secoesPerfil :is(button, a) { flex: 0 0 auto; min-height: 44px; padding: .65rem .8rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); font-weight: 650; white-space: nowrap; }
+.secoesPerfil a { display: inline-flex; align-items: center; }
+.secoesPerfil :is(button, a):hover, .secoesPerfil button[aria-selected="true"] { color: var(--blue); border-color: var(--blue); }
 .secoesPerfil button[aria-selected="true"] { background: var(--blue-soft); border-radius: 6px 6px 0 0; }
-.secoesPerfil button:focus-visible { outline-offset: -3px; }
+.secoesPerfil :is(button, a):focus-visible { outline-offset: -3px; }
 .painelPerfil { box-sizing: border-box; min-width: 0; padding: clamp(16px, 3vw, 28px); border: 1px solid var(--line); border-radius: 14px; background: white; scroll-margin-top: 12px; }
 .painelPerfil h2 { margin-top: 0; }
 .painelPerfil h3 { line-height: 1.35; }
@@ -52,11 +47,12 @@ a.destaqueNit:hover strong, a.destaqueNit:focus-visible strong { text-decoration
 .blocoPerfil > h3 { margin-top: 0; }
 .blocoPerfil summary { cursor: pointer; padding: .5rem 0; }
 .gradeFontes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); gap: 12px; }
-.gradeFontes article, .lacunaPerfil, .seriePerfil { background: #f6f9fd; border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
-.gradeFontes h3, .seriePerfil h3 { margin: 0 0 .65rem; }
+.gradeFontes article, .lacunaPerfil { background: #f6f9fd; border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.gradeFontes h3 { margin: 0 0 .65rem; }
 .lacunaPerfil p { margin-bottom: 0; }
-.seriePerfil { margin-top: 1.1rem; }
-.seriePerfil select { max-width: 100%; min-height: 40px; margin: 4px; padding: .35rem; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); }
+.seriesPerfil { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 1.1rem; }
+.seriesPerfil > section { min-width: 0; margin: 0; }
+.seriesPerfil h3 { scroll-margin-top: 12px; }
 @media (max-width: 1250px) { .cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1100px) { .conteudoPerfil { grid-template-columns: 88px minmax(0, 1fr); } .conteudoPerfil > a { grid-column: 2; } }
 @media (max-width: 650px) {

@@ -6,19 +6,20 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { navegacaoMvp, rotaAtiva } from "@/features/mvp/navigation";
 import { Acessibilidade, VoltarAoTopo } from "./controles-leitura";
+import { IconePanorama } from "./icone-panorama";
 import styles from "./frame.module.css";
 
 const icones = {
   inicio: <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" />,
   guia: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4m0 3h.01" /></>,
-  rede: <><circle cx="12" cy="12" r="3" /><circle cx="5" cy="5" r="2" /><circle cx="19" cy="5" r="2" /><circle cx="12" cy="20" r="2" /><path d="m6.5 6.5 3.4 3.4m7.6-3.4-3.4 3.4M12 15v3" /></>,
   ia: <path d="M11 3c1 5 3 7 8 8-5 1-7 3-8 8-1-5-3-7-8-8 5-1 7-3 8-8Zm8 0v4m-2-2h4M5 17v4m-2-2h4" />,
-  pessoas: <><circle cx="9" cy="8" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3m1-16a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v3" /></>,
-  pi: <><path d="M12 3 4 6v6c0 4 4 7 8 9 4-2 8-5 8-9V6l-8-3Z" /><path d="m8 12 3 3 5-6" /></>,
   fontes: <path d="M4 3v18h17M8 16v-5m5 5V7m5 9v-8" />,
 };
 
-function Icone({ nome }: { nome: keyof typeof icones }) {
+function Icone({ nome }: { nome: keyof typeof icones | "rede" | "pessoas" | "pi" }) {
+  if (nome === "rede") return <IconePanorama categoria="instituicoes" />;
+  if (nome === "pessoas") return <IconePanorama categoria="criadores" />;
+  if (nome === "pi") return <IconePanorama categoria="ativos-pi" />;
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
     strokeLinejoin="round" aria-hidden="true" focusable="false">{icones[nome]}</svg>;
 }

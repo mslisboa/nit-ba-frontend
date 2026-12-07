@@ -33,14 +33,14 @@ export function FaixaGeral({ titulo, descricao, resumo, paginaMae }: CaminhoProp
 }
 
 export function MedidaGeral({ id, icone, valor, rotulo, detalhe }: {
-  id?: string; icone: string; valor: string; rotulo: string; detalhe: string;
+  id?: string; icone: ReactNode; valor: string; rotulo: string; detalhe?: string;
 }) {
   return <>
     <span className={styles.icone} aria-hidden="true">{icone}</span>
     <span className={styles.medidaTexto}>
       <strong id={id ? `${id}-valor` : undefined}>{valor}</strong>
       <b>{rotulo}</b>
-      <span id={id ? `${id}-detalhe` : undefined}>{detalhe}</span>
+      {detalhe && <span id={id ? `${id}-detalhe` : undefined}>{detalhe}</span>}
     </span>
   </>;
 }

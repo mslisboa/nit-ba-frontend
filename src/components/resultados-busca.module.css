@@ -1,0 +1,30 @@
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-block: 14px 8px;
+}
+
+.cabecalho h3 {
+  margin: 0;
+}
+
+.verResultados {
+  padding: .35rem .75rem;
+  min-height: 36px;
+  max-width: 100%;
+  border: 1px solid #bfd3ef;
+  border-radius: 6px;
+  background: #eaf3ff;
+  color: #174775;
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: start;
+}
+
+.verResultados:hover {
+  background: #dceaff;
+  border-color: #9abbe7;
+}

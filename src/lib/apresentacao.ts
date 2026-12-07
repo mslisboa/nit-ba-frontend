@@ -1,11 +1,11 @@
 import type { Instituicao, Total } from "./types";
 import type { EtapaPatente } from "./pi-types";
 
-export const rotuloEtapaPatente: Record<EtapaPatente["estado"], string> = {
-  CONCESSAO_PUBLICADA: "Concessão publicada",
-  EXAME_DOCUMENTADO: "Em avaliação no último despacho",
-  DEFERIMENTO_PUBLICADO: "Deferimento publicado",
-  ETAPA_NAO_CONFIRMADA: "Etapa não confirmada",
+export const situacaoPatente: Record<EtapaPatente["estado"], { rotulo: string; etapa: string; descricao: string }> = {
+  CONCESSAO_PUBLICADA: { rotulo: "Concedida", etapa: "Concessão publicada", descricao: "Há despacho de concessão com data." },
+  EXAME_DOCUMENTADO: { rotulo: "Em exame", etapa: "Exame documentado", descricao: "O último despacho disponível indica exame." },
+  DEFERIMENTO_PUBLICADO: { rotulo: "Deferida", etapa: "Deferimento publicado", descricao: "O último despacho registra o deferimento do pedido." },
+  ETAPA_NAO_CONFIRMADA: { rotulo: "Não confirmada", etapa: "Etapa não confirmada", descricao: "O histórico disponível é insuficiente." },
 };
 
 export function dataLegivel(valor: string | null | undefined) {
@@ -20,6 +20,11 @@ export function dataLegivel(valor: string | null | undefined) {
 
 export const modalidades = [["PTN", "Patentes"], ["PRG", "Programas de computador"], ["MRC", "Marcas"], ["DI", "Desenho industrial"]] as const;
 export type ModalidadeIndicador = (typeof modalidades)[number][0];
+
+export const modalidadesGraficosPI = [
+  ["PTN", "Patentes", "PT"], ["PRG", "Programas de computador", "SW"], ["MRC", "Marcas", "MR"],
+  ["DI", "Desenhos industriais", "DI"], ["IG", "Indicações geográficas", "IG"], ["TCI", "Topografias de circuitos integrados", "TCI"],
+] as const;
 export const numero = (n: number) => n.toLocaleString("pt-BR");
 export const plural = (n: number, singular: string, varios: string) => n === 1 ? singular : varios;
 
@@ -32,6 +37,10 @@ export function papelLocalizacao(papel: string) {
 
 const nucleoInovacao = "Núcleo de Inovação Tecnológica";
 const nucleoIfBaiano = "Núcleo de Inovação e Tecnologia";
+
+export function nomeInstituicao(item: Pick<Instituicao, "sigla" | "nome">) {
+  return item.sigla === "UNIVASF" ? item.nome.replace(/^Fundação\s+/i, "") : item.nome;
+}
 
 export function nomeEstrutura(item: Pick<Instituicao, "estrutura" | "estado_estrutura">) {
   if (item.estrutura === `${nucleoInovacao} (NIT do IF Baiano)`) return `${nucleoIfBaiano} (NIT do IF Baiano)`;

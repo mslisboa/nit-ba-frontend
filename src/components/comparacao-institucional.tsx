@@ -1,19 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { numero } from "@/lib/apresentacao";
+import type { ModPI } from "@/lib/pi-types";
+import { IconeModalidade } from "./icone-modalidade";
 import styles from "./comparacao-institucional.module.css";
 
 export type InstituicaoComparada = { id: string; sigla: string; nome: string; cor: string };
 type Ponto = { ano: number | null; total: number };
 type Serie = { instituicao: InstituicaoComparada; pontos: Ponto[] };
-export type SeriesInstitucionais = Record<string, { pedidos: Ponto[]; atos: Ponto[] }>;
+export type SeriesInstitucionais = Record<string, { pedidos: Ponto[] }>;
 export type IntervaloAnual = { inicial: string; final: string };
 const modos = ["Barras empilhadas", "Barras lado a lado", "Linhas"] as const;
 const graduacoes = [0, .25, .5, .75, 1];
 type Modo = (typeof modos)[number];
-type Destino = (id: string, ano: number | null, publicacao: boolean) => string;
+type Destino = (id: string, ano: number | null) => string;
+type CliqueAno = (event: MouseEvent, ano: number | null) => void;
 type Destaque = { ano: number; altura: number; rotulo?: string; total?: number; posicao?: number };
 
 export function FiltrosPeriodo({ anos, periodo, alterar }: {
@@ -42,8 +45,15 @@ export function pontosNoPeriodo(pontos: Ponto[], periodo: IntervaloAnual) {
     (!periodo.final || ano <= Number(periodo.final)));
 }
 
-function GraficoComparado({ series, modo, anos, teto, destino, publicacao, expandido = false }: {
-  series: Serie[]; modo: Modo; anos: number[]; teto: number; destino: Destino; publicacao: boolean; expandido?: boolean;
+export function anosDoPeriodo(anos: number[]) {
+  if (!anos.length) return [];
+  const primeiro = Math.min(...anos);
+  return Array.from({ length: Math.max(...anos) - primeiro + 1 }, (_, indice) => String(primeiro + indice));
+}
+
+function GraficoComparado({ series, modo, anos, teto, destino, aoClicarAno, expandido = false }: {
+  series: Serie[]; modo: Modo; anos: number[]; teto: number; destino: Destino; expandido?: boolean;
+  aoClicarAno?: CliqueAno;
 }) {
   const areaGrafico = useRef<HTMLDivElement>(null);
   const [espaco, setEspaco] = useState({ largura: 0, altura: 0 });
@@ -132,7 +142,8 @@ function GraficoComparado({ series, modo, anos, teto, destino, publicacao, expan
               {modo === "Linhas" && seguinte !== undefined && <path aria-hidden="true" className={styles.curva}
                 d={`M ${x(ano)} ${y(valor)} C ${x(ano) + passoX / 2} ${y(valor)}, ${x(ano) + passoX / 2} ${y(seguinte)}, ${x(ano + 1)} ${y(seguinte)}`}
                 stroke={instituicao.cor} />}
-              <a href={destino(instituicao.id, ano, publicacao)} aria-label={legenda}
+              <a href={destino(instituicao.id, ano)} aria-label={legenda}
+                onClick={aoClicarAno && (event => aoClicarAno(event, ano))}
                 data-valor={ponto.altura} data-total={ponto.total} data-posicao={ponto.posicao}
                 data-destaque={destaque?.rotulo === legenda} onFocus={() => { setMouse(null); setFoco(ponto); }} onBlur={() => setFoco(null)}>
                 <title>{legenda}</title>
@@ -153,10 +164,10 @@ function GraficoComparado({ series, modo, anos, teto, destino, publicacao, expan
   </div>;
 }
 
-function SerieComparada({ series, titulo, modalidade, descricao, destino, mensagemVazia, controlesPeriodo, legenda,
-  cabecalhoModalidade, publicacao = false }: {
-  series: Serie[]; titulo: string; modalidade: string; descricao?: string; destino: Destino; mensagemVazia: string;
-  controlesPeriodo: ReactNode; legenda: ReactNode; cabecalhoModalidade?: ReactNode; publicacao?: boolean;
+export function SerieComparada({ series, titulo, tituloId, modalidade, destino, mensagemVazia, controlesPeriodo, legenda,
+  individual = false, selecionarAno }: {
+  series: Serie[]; titulo: string; tituloId: string; modalidade: ModPI; destino: Destino; mensagemVazia: string;
+  controlesPeriodo: ReactNode; legenda?: ReactNode; individual?: boolean; selecionarAno?: (ano: number | null) => void;
 }) {
   const [modo, setModo] = useState<Modo>("Barras empilhadas");
   const [expandido, setExpandido] = useState(false);
@@ -181,31 +192,37 @@ function SerieComparada({ series, titulo, modalidade, descricao, destino, mensag
   const ordem = 10 ** Math.max(0, Math.floor(Math.log10(maximo / 4)));
   const teto = Math.ceil(maximo / (4 * ordem)) * 4 * ordem;
   const semAno = series.flatMap(({ instituicao, pontos }) => pontos.filter(ponto => ponto.ano === null).map(ponto => ({ instituicao, ...ponto })));
+  const aoClicarAno: CliqueAno | undefined = selecionarAno && ((event, ano) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setExpandido(false);
+    selecionarAno(ano);
+  });
 
   const modosGrafico = <div className={styles.modos} role="group" aria-label={`Visualização de ${titulo.toLowerCase()}`}>
-    {modos.map(opcao => <button key={opcao} type="button" aria-pressed={modo === opcao} onClick={() => setModo(opcao)}>{opcao}</button>)}
+    {modos.filter(opcao => !individual || opcao !== "Barras lado a lado").map(opcao => <button key={opcao} type="button"
+      aria-pressed={modo === opcao} onClick={() => setModo(opcao)}>{individual && opcao === "Barras empilhadas" ? "Barras" : opcao}</button>)}
   </div>;
   const semAnoLinks = semAno.map(({ instituicao, total }) => <p key={instituicao.id} className={styles.nota}>
-    <Link href={destino(instituicao.id, null, publicacao)}>{instituicao.sigla} · sem ano informado · {numero(total)}</Link>
+    <Link href={destino(instituicao.id, null)} onClick={aoClicarAno && (event => aoClicarAno(event, null))}>
+      {instituicao.sigla} · sem ano informado · {numero(total)}</Link>
   </p>);
-  const notaEmpilhadas = modo === "Barras empilhadas" && <p className={styles.nota}>Processos compartilhados aparecem na faixa de cada instituição vinculada.</p>;
+  const notaEmpilhadas = !individual && modo === "Barras empilhadas" && <p className={styles.nota}>Processos compartilhados aparecem na faixa de cada instituição vinculada.</p>;
 
-  const tituloSerie = <div><h4>{titulo}</h4>{descricao && <p className={styles.nota}>{descricao}</p>}</div>;
   const acoesSerie = <div className={styles.acoes}>
     {controlesPeriodo}
-    {!!anos.length && <button type="button" aria-haspopup="dialog" aria-label={`Abrir gráfico de ${titulo.toLowerCase()} em tela cheia — ${modalidade}`}
+    {!!anos.length && <button type="button" aria-haspopup="dialog" aria-label={`Abrir gráfico em tela cheia: ${titulo}`}
       onClick={() => setExpandido(true)}>Tela cheia</button>}
   </div>;
 
-  return <section className={styles.serie}>
-    {cabecalhoModalidade ? <>
-      <div className={`${styles.cabecalhoSerie} ${styles.cabecalhoModalidade}`}>{cabecalhoModalidade}{acoesSerie}</div>
-      {legenda}
-      {tituloSerie}
-    </> : <div className={styles.cabecalhoSerie}>{tituloSerie}{acoesSerie}</div>}
+  return <>
+    <div className={`${styles.cabecalhoSerie} ${styles.cabecalhoModalidade}`}>
+      <h3 id={tituloId} tabIndex={selecionarAno ? -1 : undefined}><IconeModalidade modalidade={modalidade} inline />{titulo}</h3>{acoesSerie}
+    </div>
+    {legenda}
     {!!anos.length && <>
       {modosGrafico}
-      <GraficoComparado {...{ series, modo, anos, teto, destino, publicacao }} />
+      <GraficoComparado {...{ series, modo, anos, teto, destino, aoClicarAno }} />
       {notaEmpilhadas}
     </>}
     {semAnoLinks}
@@ -213,7 +230,7 @@ function SerieComparada({ series, titulo, modalidade, descricao, destino, mensag
     {expandido && <dialog ref={dialogo} className={styles.expandido} aria-labelledby={tituloExpandido}
       onCancel={event => { event.preventDefault(); setExpandido(false); }}>
       <div className={styles.cabecalhoSerie}>
-        <h2 id={tituloExpandido}>{modalidade} · {titulo}</h2>
+        <h2 id={tituloExpandido}><IconeModalidade modalidade={modalidade} inline />{titulo}</h2>
         <div className={styles.acoes}>
           {controlesPeriodo}
           <button type="button" autoFocus onClick={() => setExpandido(false)}>Sair da tela cheia</button>
@@ -222,32 +239,31 @@ function SerieComparada({ series, titulo, modalidade, descricao, destino, mensag
       {legenda}
       {!!anos.length && <>
         {modosGrafico}
-        <GraficoComparado {...{ series, modo, anos, teto, destino, publicacao }} expandido />
+        <GraficoComparado {...{ series, modo, anos, teto, destino, aoClicarAno }} expandido />
         {notaEmpilhadas}
       </>}
       {semAnoLinks}
       {!anos.length && !semAno.length && <p>{mensagemVazia}</p>}
     </dialog>}
-  </section>;
+  </>;
 }
 
-export function ComparacaoInstitucional({ instituicoes, dados, modalidade, tituloId, periodo, controlesPeriodo, destino,
-  pedidosPendentes, rotuloAtos, ocultas, alternarInstituicao }: {
+export function ComparacaoInstitucional({ instituicoes, dados, titulo, tituloId, modalidade, periodo, controlesPeriodo, destino,
+  pedidosPendentes, ocultas, alternarInstituicao }: {
   instituicoes: InstituicaoComparada[];
   dados: SeriesInstitucionais;
-  modalidade: string;
+  titulo: string;
+  modalidade: ModPI;
   tituloId: string;
   periodo: IntervaloAnual;
   controlesPeriodo: ReactNode;
   destino: Destino;
   pedidosPendentes: boolean;
-  rotuloAtos?: string;
   ocultas: string[];
   alternarInstituicao: (id: string) => void;
 }) {
   const visiveis = instituicoes.filter(item => !ocultas.includes(item.id));
   const pedidos = visiveis.map(instituicao => ({ instituicao, pontos: pontosNoPeriodo(dados[instituicao.id]?.pedidos ?? [], periodo) }));
-  const atos = visiveis.map(instituicao => ({ instituicao, pontos: pontosNoPeriodo(dados[instituicao.id]?.atos ?? [], periodo) }));
   const semRegistros = visiveis.length ? "Sem registros no período para as instituições visíveis." : "Selecione uma instituição na legenda.";
 
   const legenda = !pedidosPendentes && !!instituicoes.length && <ul className={styles.legenda} aria-label="Instituições no gráfico">
@@ -259,11 +275,6 @@ export function ComparacaoInstitucional({ instituicoes, dados, modalidade, titul
     </li>)}
   </ul>;
 
-  return <>
-    <SerieComparada series={pedidos} titulo="Pedidos por ano de entrada" {...{ modalidade, controlesPeriodo, destino, legenda }}
-      cabecalhoModalidade={<h3 id={tituloId}>{modalidade}</h3>}
-      mensagemVazia={pedidosPendentes ? "Vínculos institucionais a confirmar." : semRegistros} />
-    <SerieComparada series={atos} titulo="Atos por ano de publicação" descricao={rotuloAtos} {...{ modalidade, controlesPeriodo, destino, legenda }}
-      mensagemVazia={rotuloAtos ? semRegistros : "Medida indisponível para esta modalidade no recorte."} publicacao />
-  </>;
+  return <SerieComparada series={pedidos} {...{ titulo, tituloId, modalidade, controlesPeriodo, destino, legenda }}
+    mensagemVazia={pedidosPendentes ? "Vínculos institucionais a confirmar." : semRegistros} />;
 }

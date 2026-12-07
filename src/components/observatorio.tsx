@@ -1,16 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Lista, PerfilData, CoberturaData, PresencaTerritorialData } from "@/lib/types";
 import { useConsulta } from "@/hooks/use-consulta";
-import { linksInstitucionais } from "@/lib/links-institucionais";
-import { PerfilPI } from "@/components/perfil-pi";
-import { GraficoAnual } from "@/components/grafico-anual";
-import { CartaoInstituicao, LogoInstitucional, LogoNit, MedidasInstitucionais } from "@/components/cartao-instituicao";
+import { linksInstitucionais, type PoliticaInovacao } from "@/lib/links-institucionais";
+import type { ModalidadeCatalogo } from "@/components/patentes";
+import { anosDoPeriodo, FiltrosPeriodo, pontosNoPeriodo, SerieComparada, type IntervaloAnual } from "@/components/comparacao-institucional";
+import { CartaoInstituicao, IdentificacaoNit, LogoInstitucional } from "@/components/cartao-instituicao";
+import { CatalogoCriadores } from "@/components/catalogo-criadores";
+import { FaixaIndicadoresPI } from "@/components/faixa-indicadores-pi";
 import { CaminhoGeral, FaixaGeral } from "@/components/visao-geral";
 import styles from "./institucional.module.css";
 
-import { modalidades, numero, plural, papelLocalizacao, nomeEstrutura, identidadeEstrutura, estadoInstitucional, type ModalidadeIndicador } from "@/lib/apresentacao";
+import { modalidades, modalidadesGraficosPI, numero, plural, papelLocalizacao, nomeEstrutura, nomeInstituicao, identidadeEstrutura, estadoMedida } from "@/lib/apresentacao";
 
 function Mensagem({ erro, repetir }: { erro?: string; repetir: () => void }) {
   return <div className={erro ? "jd-error" : "jd-loading"} role={erro ? "alert" : "status"}>
@@ -29,7 +31,7 @@ function Fonte({ href, children = "Consultar fonte", className = "jd-source" }: 
   return url ? <a className={className} href={url} target="_blank" rel="noopener noreferrer">{children}</a> : <span>Fonte não disponível</span>;
 }
 
-export function Catalogo({ buscaInicial = "", tipoInicial = "INSTITUIÇÃO" }: {
+export function Catalogo({ buscaInicial = "", tipoInicial: tipo = "INSTITUIÇÃO" }: {
   buscaInicial?: string;
   tipoInicial?: "INSTITUIÇÃO" | "UNIDADE";
 }) {
@@ -38,7 +40,6 @@ export function Catalogo({ buscaInicial = "", tipoInicial = "INSTITUIÇÃO" }: {
   const [municipio, setMunicipio] = useState("");
   const [modalidade, setModalidade] = useState("");
   const [nit, setNit] = useState("");
-  const [tipo, setTipo] = useState<string>(tipoInicial);
   const [visualizacao, setVisualizacao] = useState<"grande" | "lista">("grande");
   const termo = busca.trim();
   const termoValido = termo.length >= 2 ? termo : "";
@@ -68,7 +69,6 @@ export function Catalogo({ buscaInicial = "", tipoInicial = "INSTITUIÇÃO" }: {
   function limparFiltros() {
     setBusca("");
     setQ("");
-    setTipo("INSTITUIÇÃO");
     setMunicipio("");
     setModalidade("");
     setNit("");
@@ -76,22 +76,15 @@ export function Catalogo({ buscaInicial = "", tipoInicial = "INSTITUIÇÃO" }: {
   return <>
     <FaixaGeral titulo="NITs e Instituições"
       resumo={data ? <><strong>{numero(total)}</strong><b>{plural(total, "referência", "referências")}</b><small>no filtro atual</small></> : undefined} />
-    <div className={styles.barraCatalogo}>
-      <span>Referências do JD · <Link href="/cobertura">Fontes e cobertura</Link></span>
-    </div>
     <form className={`jd-filters ${styles.filtrosCatalogo}`} role="search" onSubmit={e => { e.preventDefault(); setQ(termoValido); }}>
       <label className={styles.buscaCatalogo}>Buscar instituição, NIT ou campus
         <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome, sigla ou município" maxLength={160} />
       </label>
-      <label>Referências<select value={tipo} onChange={e => { setTipo(e.target.value); setMunicipio(""); setNit(""); }}><option value="INSTITUIÇÃO">Instituições</option><option value="UNIDADE">Campi / unidades</option></select></label>
       <label>NIT ou estrutura
         <select value={nit} onChange={e => setNit(e.target.value)} disabled={!nits?.length}>
           <option value="">{nits?.length || !opcoes.data ? "Todos os NITs" : "Sem estrutura documentada"}</option>
           {nits?.map(item => <option key={item.id} value={item.id}>{nomeEstrutura(item)} · {item.sigla}</option>)}
         </select>
-      </label>
-      <label>Natureza institucional
-        <select disabled><option>A integrar</option></select>
       </label>
       <label>Município da referência<select value={municipio} onChange={e => setMunicipio(e.target.value)}><option value="">Todos os municípios</option>{opcoes.data?.municipios.map(m => <option key={m}>{m}</option>)}</select></label>
       <label>Com pedidos de<select value={modalidade} onChange={e => setModalidade(e.target.value)}><option value="">Todas as modalidades</option>{modalidades.map(([mod, label]) => <option key={mod} value={mod}>{label}</option>)}</select></label>
@@ -118,46 +111,75 @@ export function Catalogo({ buscaInicial = "", tipoInicial = "INSTITUIÇÃO" }: {
 
 const abasPerfil = [
   ["sobre", "Sobre"], ["indicadores", "Dados Gráficos"], ["pesquisadores", "Criadores"],
-  ["tecnologias", "Tecnologias"], ["propriedade", "Propriedade intelectual"],
+  ["tecnologias", "Tecnologias"],
   ["servicos", "Serviços e equipe"], ["formacao", "Formação"], ["eventos", "Eventos"], ["fontes", "Fontes"],
 ] as const;
 
 type AbaPerfil = (typeof abasPerfil)[number][0];
 
-function IndicadoresPerfil({ dados, modalidade, setModalidade, abrirPedidos }: {
+function consultaPiDaInstituicao(sigla: string, modalidade: ModalidadeCatalogo, ano?: string) {
+  const params = new URLSearchParams({ modalidade, q: /\s/.test(sigla) ? `"${sigla}"` : sigla });
+  if (ano) params.set("ano", ano);
+  return `/propriedade-intelectual?${params}#consulta-pi`;
+}
+
+function IndicadoresPerfil({ dados, periodo, alterarPeriodo }: {
   dados: PerfilData;
-  modalidade: ModalidadeIndicador;
-  setModalidade: (modalidade: ModalidadeIndicador) => void;
-  abrirPedidos: (ano: string) => void;
+  periodo: IntervaloAnual;
+  alterarPeriodo: (periodo: IntervaloAnual) => void;
 }) {
-  const serie = dados.series.filter(item => item.modalidade === modalidade)
-    .map(({ ano_entrada, processos }) => ({ ano: ano_entrada, total: processos }));
+  const instituicao = { ...dados.instituicao, cor: "var(--blue)" };
+  const pontos = dados.series.map(({ modalidade, ano_entrada, processos }) => ({
+    modalidade, ano: /^\d{4}$/.test(ano_entrada) ? Number(ano_entrada) : null, total: processos,
+  }));
+  const anos = anosDoPeriodo(pontos.flatMap(({ ano }) => ano === null ? [] : [ano]));
+  const controlesPeriodo = <FiltrosPeriodo anos={anos} periodo={periodo} alterar={alterarPeriodo} />;
 
   return <section>
     <h2>Indicadores da instituição</h2>
-    <MedidasInstitucionais totais={dados.instituicao.totais} />
-    <div className={styles.seriePerfil}>
-      <h3>Pedidos por ano de entrada</h3>
-      <label>Modalidade <select value={modalidade} onChange={event => setModalidade(event.target.value as ModalidadeIndicador)}>
-        {modalidades.map(([codigo, rotulo]) => <option key={codigo} value={codigo}>{rotulo}</option>)}
-      </select></label>
-      {serie.length > 0 && <p>Selecione um ano para ver os pedidos.</p>}
-      {serie.length ? <GraficoAnual itens={serie} rotulo="Pedidos por ano de entrada" unidade={["pedido", "pedidos"]}
-        selecionar={abrirPedidos} idPonto={ano => `serie-perfil-${ano}`} /> :
-        <p>Sem série disponível para esta modalidade no recorte.</p>}
+    <FaixaIndicadoresPI indicador={modalidade => {
+      const total = instituicao.totais.find(item => item.modalidade === modalidade && item.escopo === "RECORTE_BA");
+      return {
+        valor: total?.processos != null ? numero(total.processos) : "—",
+        descricao: estadoMedida(total),
+        href: `#serie-perfil-${modalidade}`,
+      };
+    }} />
+    {pontos.length > 0 && <p>Selecione um ano no gráfico para ver os pedidos.</p>}
+    <div className={styles.seriesPerfil}>
+      {modalidadesGraficosPI.map(([modalidade, rotulo]) => {
+        const tituloId = `serie-perfil-${modalidade}`;
+        const serie = pontosNoPeriodo(pontos.filter(ponto => ponto.modalidade === modalidade), periodo);
+        const anoConsulta = (ano: number | null) => ano === null ? "SEM_ANO" : String(ano);
+        return <section className="jd-panel" key={modalidade} aria-labelledby={tituloId}>
+          <SerieComparada individual modalidade={modalidade} titulo={`${rotulo} (Pedidos por ano de entrada)`} tituloId={tituloId}
+            series={[{ instituicao, pontos: serie }]} controlesPeriodo={controlesPeriodo}
+            mensagemVazia="Sem série disponível para esta modalidade no período selecionado."
+            destino={(_, ano) => consultaPiDaInstituicao(instituicao.sigla, modalidade, anoConsulta(ano))} />
+        </section>;
+      })}
     </div>
   </section>;
+}
+
+function FontesPolitica({ politica }: { politica: PoliticaInovacao }) {
+  return <>
+    <Fonte href={politica.url}>{politica.rotulo}</Fonte>
+    {politica.referencias?.map(fonte => <div key={fonte.url}><Fonte href={fonte.url}>{fonte.rotulo}</Fonte></div>)}
+  </>;
 }
 
 function FontesPerfil({ dados, presenca }: { dados: PerfilData; presenca?: PresencaTerritorialData["items"][number] }) {
   const { instituicao, estruturas_historicas, pendencias } = dados;
   const cadastro = instituicao.cadastro_validado;
+  const politica = linksInstitucionais[instituicao.sigla]?.politicaInovacao;
   const dataLocal = (data: string) => new Date(data).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
   return <>
     <section>
       <h2>Fontes e atualização</h2>
       <div className={styles.gradeFontes}>
         <article><h3>Estrutura de inovação</h3><p>{instituicao.periodo_estrutura}</p><Fonte href={instituicao.fonte_estrutura} /></article>
+        {politica && <article><h3>Política de inovação</h3><FontesPolitica politica={politica} /></article>}
         <article><h3>Município da referência</h3><p>{instituicao.periodo_municipio}</p><Fonte href={instituicao.fonte_municipio} /></article>
         {presenca && <article><h3>Vínculo territorial</h3><p>{presenca.territorio}</p><Fonte href={presenca.fonte} /></article>}
       </div>
@@ -198,63 +220,35 @@ function FontesPerfil({ dados, presenca }: { dados: PerfilData; presenca?: Prese
 
 function PerfilConteudo({ dados, presenca }: { dados: PerfilData; presenca?: PresencaTerritorialData["items"][number] }) {
   const [aba, setAba] = useState<AbaPerfil>("sobre");
-  const [visitouPi, setVisitouPi] = useState(false);
-  const [modalidadeIndicador, setModalidadeIndicador] = useState<ModalidadeIndicador>("PTN");
-  const [consultaIndicador, setConsultaIndicador] = useState<{ modalidade: ModalidadeIndicador; ano: string; versao: number } | null>(null);
+  const [periodoIndicador, setPeriodoIndicador] = useState<IntervaloAnual>({ inicial: "", final: "" });
   const abas = useRef<Array<HTMLButtonElement | null>>([]);
   const item = dados.instituicao;
+  const nome = nomeInstituicao(item);
   const campus = item.tipo === "UNIDADE";
   const ifba = item.sigla === "IFBA" && !campus;
-  const ifBaiano = item.sigla === "IF BAIANO" && !campus;
-  const uesb = item.sigla === "UESB";
-  const uefs = item.sigla === "UEFS";
   const ufba = item.sigla === "UFBA";
   const ufob = item.sigla === "UFOB";
+  const ufrb = item.sigla === "UFRB";
   const catalogo = campus ? "/instituicoes?tipo=UNIDADE" : "/instituicoes";
   const estrutura = nomeEstrutura(item);
-  const identidade = dados.nit ? { titulo: dados.nit.nome, descricao: undefined } : identidadeEstrutura(item);
   const cadastro = item.cadastro_validado?.dados;
   const links = linksInstitucionais[item.sigla];
+  const politica = links?.politicaInovacao;
   const siteInstitucional = linkPublico(cadastro?.["Site oficial da instituição / unidade"]) ?? links?.instituicao;
   const paginaInovacao = linkPublico(dados.nit?.url) ?? linkPublico(cadastro?.["Página oficial do NIT / equivalente"]) ?? links?.inovacao;
-  const paginaDestaque = links?.inicioInovacao ?? (item.sigla === "UESC" || ifba || uesb || ufob ? links?.inovacao : paginaInovacao);
-  const fonteNit = paginaInovacao ?? item.fonte_estrutura;
-  const fonteResumo = ifba || ifBaiano || uefs || uesb || ufba || ufob ? links?.inovacao : undefined;
-  const fonteRegistro = fonteResumo ? linkPublico(item.fonte_estrutura) : fonteNit;
+  const paginaDestaque = links?.inicioInovacao ?? (item.sigla === "UESC" || ifba || ufob ? links?.inovacao : paginaInovacao);
+  const fonteResumo = ufrb ? links?.inovacao : undefined;
   const presencas = dados.presencas ?? [{
     municipio: item.municipio, uf: item.uf, tipo_localizacao: item.papel_localizacao,
     territorio: presenca?.territorio, fonte: presenca?.fonte, unidade: undefined,
   }];
-  const fontesDistintas = fonteResumo && fonteResumo !== fonteRegistro;
   const lacunas = {
-    pesquisadores: "O catálogo de criadores ainda está pendente de integração ao JD.",
     tecnologias: "O catálogo de tecnologias está pendente de integração.",
-    formacao: "O JD ainda não tem registros de formação e capacitação integrados a este perfil.",
-    eventos: "O JD ainda não tem uma agenda de eventos integrada a este perfil.",
+    servicos: "Pendente",
+    formacao: "Pendente",
+    eventos: "Pendente",
   };
-  function abrirAba(proxima: AbaPerfil) {
-    setAba(proxima);
-    if (proxima === "propriedade") setVisitouPi(true);
-  }
-
-  function abrirPedidos(ano: string) {
-    setConsultaIndicador(anterior => ({ modalidade: modalidadeIndicador, ano, versao: (anterior?.versao ?? 0) + 1 }));
-    abrirAba("propriedade");
-    requestAnimationFrame(() => {
-      const painel = document.getElementById("painel-perfil-propriedade");
-      painel?.focus({ preventScroll: true });
-      painel?.scrollIntoView({ block: "start" });
-    });
-  }
-
-  const destaque = <>
-    {ifba || ifBaiano || uesb || ufba || ufob ? <span className={styles.logoIndisponivel} aria-hidden="true">Logo indisponível</span>
-      : <LogoNit sigla={item.sigla} />}
-    <span className={styles.nomeNit}>
-      <strong>{identidade.titulo}</strong>
-      {identidade.descricao && <span>{identidade.descricao}</span>}
-    </span>
-  </>;
+  const destaque = <IdentificacaoNit item={item} />;
 
   return <>
     <header className={styles.perfil}>
@@ -262,7 +256,7 @@ function PerfilConteudo({ dados, presenca }: { dados: PerfilData; presenca?: Pre
       <div className={styles.conteudoPerfil}>
         <LogoInstitucional sigla={item.sigla} />
         <div>
-          <h1>{item.nome} - {item.sigla}</h1>
+          <h1>{nome} - {item.sigla}</h1>
           {paginaDestaque ? <Fonte href={paginaDestaque} className={styles.destaqueNit}>{destaque}</Fonte>
             : <div className={styles.destaqueNit}>{destaque}</div>}
           <div className={styles.localizacao}>
@@ -274,98 +268,51 @@ function PerfilConteudo({ dados, presenca }: { dados: PerfilData; presenca?: Pre
       </div>
     </header>
 
-    <div className={styles.secoesPerfil} role="tablist" aria-label="Seções do perfil institucional">
-      {abasPerfil.map(([chave, rotulo], indice) => <button key={chave} type="button" role="tab"
-        ref={elemento => { abas.current[indice] = elemento; }}
-        id={`aba-perfil-${chave}`} aria-controls={`painel-perfil-${chave}`}
-        aria-selected={aba === chave} tabIndex={aba === chave ? 0 : -1}
-        onClick={() => abrirAba(chave)}
-        onKeyDown={event => {
-          const ultima = abasPerfil.length - 1;
-          const destino = event.key === "ArrowRight" ? (indice + 1) % abasPerfil.length :
-            event.key === "ArrowLeft" ? (indice + ultima) % abasPerfil.length :
-              event.key === "Home" ? 0 : event.key === "End" ? ultima : null;
-          if (destino === null) return;
-          event.preventDefault();
-          abrirAba(abasPerfil[destino][0]);
-          abas.current[destino]?.focus();
-        }}>{rotulo}</button>)}
+    <div className={styles.secoesPerfil}>
+      <div className={styles.abasPerfil} role="tablist" aria-label="Seções do perfil institucional">
+      {abasPerfil.map(([chave, rotulo], indice) => <Fragment key={chave}>
+        <button type="button" role="tab"
+          ref={elemento => { abas.current[indice] = elemento; }}
+          id={`aba-perfil-${chave}`} aria-controls={`painel-perfil-${chave}`}
+          aria-selected={aba === chave} tabIndex={aba === chave ? 0 : -1}
+          onClick={() => setAba(chave)}
+          onKeyDown={event => {
+            const ultima = abasPerfil.length - 1;
+            const destino = event.key === "ArrowRight" ? (indice + 1) % abasPerfil.length :
+              event.key === "ArrowLeft" ? (indice + ultima) % abasPerfil.length :
+                event.key === "Home" ? 0 : event.key === "End" ? ultima : null;
+            if (destino === null) return;
+            event.preventDefault();
+            setAba(abasPerfil[destino][0]);
+            abas.current[destino]?.focus();
+          }}>{rotulo}</button>
+        {chave === "indicadores" && <Link href={consultaPiDaInstituicao(item.sigla, "PTN")}>Propriedade intelectual</Link>}
+      </Fragment>)}
+      </div>
     </div>
 
     {abasPerfil.map(([chave, rotulo]) => <div key={chave} role="tabpanel" tabIndex={0}
       id={`painel-perfil-${chave}`} aria-labelledby={`aba-perfil-${chave}`}
       className={styles.painelPerfil} hidden={aba !== chave}>
-      {chave === "propriedade" && visitouPi && <>
-        {consultaIndicador && <button className={styles.voltar} type="button" onClick={() => {
-          setModalidadeIndicador(consultaIndicador.modalidade);
-          abrirAba("indicadores");
-          requestAnimationFrame(() => document.getElementById(`serie-perfil-${consultaIndicador.ano}`)?.focus());
-        }}>Voltar para Dados Gráficos</button>}
-        {(campus || item.uf !== "BA") && <aside className="jd-notice">
-          {campus && <p>Os processos deste perfil usam o documento da unidade. A estrutura e os pedidos da reitoria são consultados no perfil da instituição.</p>}
-          {item.uf !== "BA" && <p>A referência está em {item.municipio}/{item.uf}. Este perfil inclui processos com evidência de vínculo com a Bahia.</p>}
-        </aside>}
-        <PerfilPI key={consultaIndicador?.versao ?? 0} instituicao={item}
-          modalidadeInicial={consultaIndicador?.modalidade} anoInicial={consultaIndicador?.ano} />
-      </>}
       {aba === chave && chave === "sobre" && <>
         <div className={styles.detalhesPerfil}>
           <section>
-            <h2>Instituição e NIT</h2>
+            <h2>Núcleo de Inovação Tecnológica - NIT</h2>
             <h3>Estrutura responsável pela inovação</h3>
-            <p><strong>{ufba ? identidade.descricao : estrutura}</strong></p>
-            {ifba && <>
-              <p>O núcleo de inovação do IFBA iniciou suas atividades em 2005, no contexto da Lei de Inovação, e recebeu o nome Departamento de Inovação (DINOV) em 2015. Vinculado à Pró-Reitoria de Pesquisa, Pós-Graduação e Inovação (PRPGI), o departamento gere a política de inovação do Instituto e promove e acompanha ações de propriedade intelectual e inovação tecnológica.</p>
-              <h3>Como atua</h3>
-              <p>A estrutura prevê duas coordenações. A de Projetos e Articulação Institucional aproxima o IFBA da sociedade por meio de projetos de pesquisa. A de Propriedade Intelectual e Transferência de Tecnologia orienta pesquisadores, realiza buscas de anterioridade e registra e acompanha pedidos de proteção.</p>
-              <h3>Marcos da história</h3>
-              <p>A infraestrutura inicial foi montada a partir de um projeto MCT/Finep, em parceria com o CNPq e a Fapesb. A elaboração da política de inovação começou em 2007, e o regimento do Sistema de Inovação do IFBA foi aprovado em 2010. O núcleo passou a se chamar Coordenação de Inovação Tecnológica em 2011. A política foi aprovada em 2013 e, após revisão, aprovada novamente em 2019.</p>
-            </>}
-            {ifBaiano && <>
-              <h3>Ideias que se transformam em inovação</h3>
-              <p>O NIT do IF Baiano promove a inovação, gere a propriedade intelectual e aproxima a pesquisa das demandas da sociedade e do setor produtivo. O núcleo apoia pesquisadores, estudantes e servidores na proteção de suas criações e na valorização dos resultados de pesquisa.</p>
-              <p>Também estimula a cultura de inovação, atua na transferência de tecnologia e constrói parcerias para fortalecer a pesquisa e o desenvolvimento tecnológico.</p>
-            </>}
-            {uesb && <>
-              <p>Criado em 2010, o NIT da UESB incentiva a inovação e orienta pesquisadores sobre como obter patentes e proteger os resultados de suas pesquisas.</p>
-              <h3>Marcos da história</h3>
-              <p>Em 2012, a UESB implantou a Coordenação de Inovação para apoiar o núcleo e fortalecer a política de inovação da universidade. A regulamentação do NIT foi aprovada em 2016 pelo Conselho Superior da Universidade (Consu). Com essa decisão, foi criado o Sistema de Gestão Tecnológica e Inovação (Gestec).</p>
-              <p><Fonte href="https://www2.uesb.br/nit/">Site do NIT no endereço alternativo</Fonte>{" · "}
-                <span className="jd-muted">A página específica do NIT não foi localizada nesse endereço na consulta.</span>
-              </p>
-            </>}
-            {uefs && <>
-              <p>A InovaUEFS é a Agência de Inovação da Universidade Estadual de Feira de Santana e exerce a função de NIT da universidade. Diretamente vinculada à Reitoria, é responsável pela gestão da política institucional de inovação, da propriedade intelectual e da transferência de tecnologia.</p>
-              <h3>Do NIT à agência de inovação</h3>
-              <p>O NIT-UEFS foi criado em 2014 e inicialmente vinculado à Pró-Reitoria de Pesquisa e Pós-Graduação. Uma resolução do Conselho Universitário reformulou o núcleo como InovaUEFS em 2025.</p>
-            </>}
-            {ufob && <section>
-              <h3>Superintendência de Inovação, Tecnologia e Desenvolvimento Regional (SITDR)</h3>
-              <h4>Missão</h4>
-              <p>Contribuir para o desenvolvimento socioeconômico e ambiental da região e para a melhoria da qualidade de vida das pessoas.</p>
-              <h4>Visão</h4>
-              <p>Ser reconhecida pela comunidade acadêmica e pela sociedade local como referência em assessoria, apoio institucional e promoção da inovação, da tecnologia e do desenvolvimento regional.</p>
-              <h4>Valores</h4>
-              <p>Ética, respeito ao ser humano, transparência, criatividade, sustentabilidade, espírito empreendedor, sinergia, resiliência e inovação.</p>
-            </section>}
-            {ufba ? <>
-              <p>O NIT da UFBA incentiva a comunidade universitária a aplicar soluções tecnológicas no setor produtivo ou na sociedade, para gerar novos produtos, processos e serviços.</p>
-              <Fonte href={fonteResumo}>Fonte do resumo institucional</Fonte>
-            </> : <>
-              {fontesDistintas && <>
-                <p><Fonte href={fonteResumo}>Fonte do resumo institucional</Fonte></p>
-                <h3>Registro da estrutura de inovação</h3>
-              </>}
-              <p>{estadoInstitucional(item.estado_estrutura)}</p>
-              <p className="jd-muted">{item.periodo_estrutura}</p>
-              <Fonte href={fonteRegistro}>{fontesDistintas ? "Fonte do registro" : "Consultar fonte"}</Fonte>
+            <p><strong>{ufba ? identidadeEstrutura(item).descricao : estrutura}</strong></p>
+            {links?.resumoNit && <p>{links.resumoNit}</p>}
+            {fonteResumo && <p><Fonte href={fonteResumo}>Fonte do resumo institucional</Fonte></p>}
+            {(politica || ufba) && <h3>Política de inovação</h3>}
+            {politica && <>
+              <p>{politica.resumo}</p>
+              <FontesPolitica politica={politica} />
             </>}
             {campus && <p className="jd-notice">Campus com referência própria. A competência local da estrutura de inovação depende de evidência específica.</p>}
           </section>
           <section>
-            <h3>Identificação e presença territorial</h3>
+            <h3>Instituição</h3>
             <dl className={styles.fatosPerfil}>
-              <div><dt>{campus ? "Campus / unidade" : "Instituição"}</dt><dd>{item.nome}</dd></div>
+              <div><dt>{campus ? "Campus / unidade" : "Instituição"}</dt><dd>{nome}</dd></div>
               <div><dt>Município da referência</dt><dd>{item.municipio}/{item.uf} · {papelLocalizacao(item.papel_localizacao)}</dd></div>
               <div><dt>Território de Identidade</dt><dd>{presenca?.territorio ?? (item.uf === "BA" ? "Vínculo territorial indisponível na consulta" : "Referência localizada fora da Bahia")}</dd></div>
               <div><dt>Cobertura de atendimento do NIT</dt><dd>Pendente de confirmação para esta referência</dd></div>
@@ -381,20 +328,12 @@ function PerfilConteudo({ dados, presenca }: { dados: PerfilData; presenca?: Pre
             {local.fonte && <> · <Fonte href={local.fonte}>Fonte territorial</Fonte></>}
           </li>)}</ul>
         </section>
-        <section className={styles.blocoPerfil}><h3>Como ler o perfil</h3>
-          <p>A presença territorial se refere à localização da sede ou unidade. A cobertura de atendimento e o acompanhamento de processos pelo NIT exigem evidências próprias.</p>
-        </section>
       </>}
-      {chave === "indicadores" && <IndicadoresPerfil dados={dados} modalidade={modalidadeIndicador}
-        setModalidade={setModalidadeIndicador} abrirPedidos={abrirPedidos} />}
-      {aba === chave && chave === "servicos" && <section>
-        <h2>Serviços e equipe</h2>
-        <p>O JD ainda não tem um catálogo de serviços e equipe vinculado a este perfil.</p>
-        <h3>Canais institucionais</h3>
-        <p><Fonte href={fonteNit}>Consultar a fonte da estrutura de inovação</Fonte></p>
-        {siteInstitucional && <p><Fonte href={siteInstitucional}>Acessar site da instituição</Fonte></p>}
-      </section>}
+      {chave === "indicadores" && aba === chave && <IndicadoresPerfil dados={dados} periodo={periodoIndicador}
+        alterarPeriodo={setPeriodoIndicador} />}
       {aba === chave && chave === "fontes" && <FontesPerfil dados={dados} presenca={presenca} />}
+      {aba === chave && chave === "pesquisadores" &&
+        <CatalogoCriadores key={item.id} instituicaoFixa={item.id} />}
       {aba === chave && chave in lacunas && <section className={styles.lacunaPerfil}>
         <h2>{rotulo}</h2><p>{lacunas[chave as keyof typeof lacunas]}</p>
       </section>}

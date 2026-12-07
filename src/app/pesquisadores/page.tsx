@@ -1,8 +1,20 @@
 import type { Metadata } from "next";
-import { PendenteMvp } from "@/features/mvp/pendente";
+import { CatalogoCriadores } from "@/components/catalogo-criadores";
+import { FaixaGeral } from "@/components/visao-geral";
+import { PerfilCriador } from "@/components/perfil-criador";
 
 export const metadata: Metadata = { title: "Criadores · JD Local" };
 
-export default function Page() {
-  return <PendenteMvp titulo="Criadores">O catálogo de criadores ainda está pendente de integração. O SIMCC é a fonte prevista, sujeita a alinhamento e validação. Nomes na BADEPI exigem validação para vincular um processo ao cadastro de um criador.</PendenteMvp>;
+export default async function Page({ searchParams }: {
+  searchParams: Promise<{ q?: string | string[]; instituicao?: string | string[]; perfil?: string | string[] }>;
+}) {
+  const { q, instituicao, perfil } = await searchParams;
+  const busca = typeof q === "string" ? q.trim().slice(0, 160) : "";
+  const referencia = typeof instituicao === "string" && /^[a-f0-9]{64}$/.test(instituicao) ? instituicao : "";
+  return <>
+    <FaixaGeral titulo="Criadores" />
+    {typeof perfil === "string" && perfil.trim() ?
+      <PerfilCriador key={JSON.stringify([perfil, referencia])} id={perfil} instituicao={referencia} /> :
+      <CatalogoCriadores key={JSON.stringify([busca, referencia])} buscaInicial={busca} instituicaoInicial={referencia} />}
+  </>;
 }

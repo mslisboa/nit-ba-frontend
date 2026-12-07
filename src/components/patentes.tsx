@@ -1,16 +1,33 @@
 "use client";
 import Link from "next/link";
 import { useConsulta as useData } from "@/hooks/use-consulta";
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { DetalheProcessoPI } from "@/components/detalhe-processo-pi";
+import { AjudaCampoPI } from "@/components/ajuda-campo-pi";
 import { IndicadorAtos, type AtosObservados } from "@/components/atos-pi";
 import { ListaProcessosPI, type ItemCatalogoPI } from "@/components/lista-processos-pi";
 import { GraficoAnual } from "@/components/grafico-anual";
+import { dimensaoClassificacao } from "@/lib/apresentacao";
+import { descricaoClassificacao } from "@/lib/rotulos-patentes";
+import { IconeModalidade } from "./icone-modalidade";
 import styles from "./filtros-pi.module.css";
 
 type Ref = {id:string;sigla:string;nome:string;municipio:string;codigo_ibge:string;territorio:string|null};
-export type ReferenciaFiltroPI = Pick<Ref, "id" | "sigla" | "nome">;
-type Opcoes = {instituicoes:Ref[];territorios:string[];classificacoes:{dimensao:string;codigo:string;versao:string|null;descricao?:string}[];eventos:string[];busca_autoria?:boolean;especificos?:Record<string,string[]>};
+type Opcoes = {instituicoes:Ref[];territorios:string[];classificacoes:{dimensao:string;codigo:string;versao:string|null;descricao?:string}[];eventos:string[];anos_entrada:number[];especificos?:Record<string,string[]>};
+
+function SeletorAno({ rotulo, valor, anos, alterar, minimo, maximo }:{
+  rotulo:string; valor:string; anos:number[]; alterar:(ano:string)=>void; minimo?:number; maximo?:number;
+}) {
+  return <label>{rotulo}
+    <select value={valor} onChange={e => alterar(e.target.value)} disabled={!anos.length && !valor}>
+      <option value="">Todos</option>
+      {valor && !anos.includes(Number(valor)) && <option value={valor} hidden>{valor}</option>}
+      {anos.map(ano => <option key={ano} value={ano}
+        disabled={(minimo !== undefined && ano < minimo) || (maximo !== undefined && ano > maximo)}>{ano}</option>)}
+    </select>
+  </label>;
+}
+
 export type ResumoCatalogoPI = {meta?:{limites_modalidade:string[];estado_cobertura:string};total:number;series:{ano:number|null;total:number}[];cobertura:{sem_titulo:number;sem_classificacao:number;sem_eventos:number};pendentes_no_piloto:number;pedidos_no_filtro:number;atos_observados:AtosObservados;compartilhados_no_filtro:number;territorios:{nome:string;total:number}[]};
 type Lista = {total:number;items:ItemCatalogoPI[]};
 export type ModalidadeCatalogo = "PTN"|"PRG"|"MRC"|"DI"|"IG"|"TCI";
@@ -29,138 +46,122 @@ const configs:Record<ModalidadeCatalogo,{titulo:string;classificacao:string}> = 
  TCI:{titulo:"Topografias de circuitos integrados",classificacao:"Classificação não disponível nesta fonte"}
 };
 export function Patentes(){return <CatalogoPI modalidade="PTN"/>;}
-export function CatalogoPI({instituicaoPerfil,modalidade="PTN",tituloSecundario=false,anoInicial,filtrosIniciais}:{
- instituicaoPerfil?:ReferenciaFiltroPI; modalidade?:ModalidadeCatalogo; tituloSecundario?:boolean;
+export function CatalogoPI({modalidade="PTN",tituloSecundario=false,anoInicial,filtrosIniciais,indicadores,painelId,modalidadesGerais,voltarTodas,resultadosGerais}:{
+ modalidade?:ModalidadeCatalogo|null; tituloSecundario?:boolean;
  anoInicial?:string; filtrosIniciais?:FiltrosIniciaisPI;
+ indicadores?:ReactNode; painelId?:string;
+ modalidadesGerais?:readonly ModalidadeCatalogo[];
+ voltarTodas?:() => void; resultadosGerais?:(params: URLSearchParams) => ReactNode;
 }){
  const Titulo = tituloSecundario ? "h2" : "h1";
+ const idBusca = useId();
  const [somenteAtos, setSomenteAtos] = useState(!!filtrosIniciais?.anoEvento);
- const [soCompartilhados, setSoCompartilhados] = useState(false);
- const cfg=configs[modalidade];const base=baseCatalogoPI(modalidade);
+ const cfg = modalidade ? configs[modalidade] : undefined;
+ const base = modalidade ? baseCatalogoPI(modalidade) : null;
  const [natureza,Snatureza]=useState("");const [apresentacao,Sapresentacao]=useState("");const [tipoIG,StipoIG]=useState("");const [servico,Sservico]=useState("");
  const anoExato = anoInicial === "SEM_ANO" ? "" : anoInicial;
  const [de,Sde]=useState(anoExato ?? filtrosIniciais?.anoDe ?? "");
  const [ate,Sate]=useState(anoExato ?? filtrosIniciais?.anoAte ?? "");
  const [cob,Scob]=useState(anoInicial === "SEM_ANO" ? "SEM_ANO" : "");
- const [instituicaoSelecionada,Sinst]=useState(filtrosIniciais?.instituicao ?? "");
+ const [instituicao, setInstituicao] = useState(filtrosIniciais?.instituicao ?? "");
  const [instituicoesOcultas, setInstituicoesOcultas] = useState(filtrosIniciais?.instituicoesOcultas ?? []);
- const [instituicaoAdicional, setInstituicaoAdicional] = useState("");
- const [combinar, setCombinar] = useState<"QUALQUER" | "TODAS">("QUALQUER");
- const [autor1, setAutor1] = useState("");
- const [autor2, setAutor2] = useState("");
- const inst=instituicaoPerfil?.id ?? instituicaoSelecionada;
  const [ti,Sti]=useState(filtrosIniciais?.territorio ?? "");
  const [evAno,SevAno]=useState(filtrosIniciais?.anoEvento ?? "");
- const [q,Sq]=useState(filtrosIniciais?.busca ?? "");const [classe,Sclasse]=useState("");const [mun,Smun]=useState("");const [ev,Sev]=useState("");const [pagina,Spag]=useState(1);const [pid,Spid]=useState("");
- const escopoPerfil = instituicaoPerfil ? new URLSearchParams({ instituicao: instituicaoPerfil.id }).toString() : "";
- const op=useData<Opcoes>(`${base}/opcoes?${escopoPerfil}`);
- const params=new URLSearchParams();if(inst)params.set("instituicao",inst);if(q.trim())params.set("q",q.trim());if(de)params.set("ano_de",de);if(ate)params.set("ano_ate",ate);if(cob)params.set("cobertura",cob);if(mun)params.set("municipio",mun);if(ti)params.set("territorio",ti);if(ev)params.set("evento",ev);if(evAno)params.set("ano_evento",evAno);if(somenteAtos)params.set("medida","ATOS");if(soCompartilhados)params.set("compartilhados","true");
+ const [textoBusca, setTextoBusca] = useState(filtrosIniciais?.busca ?? "");
+ const [q, setBusca] = useState(textoBusca);
+ const [classe,Sclasse]=useState("");const [mun,Smun]=useState("");const [ev,Sev]=useState("");const [pagina,Spag]=useState(1);const [pid,Spid]=useState("");
+ const [modalidadeAnterior, setModalidadeAnterior] = useState(modalidade);
+ if (modalidadeAnterior !== modalidade) {
+   setModalidadeAnterior(modalidade);
+   if (modalidadeAnterior && modalidade) Sclasse("");
+   Snatureza(""); Sapresentacao(""); StipoIG(""); Sservico("");
+   Spag(1);
+   Spid("");
+ }
+ const rotaOpcoes = (codigo: ModalidadeCatalogo) =>
+   (modalidade ? modalidade === codigo : modalidadesGerais?.includes(codigo)) ? baseCatalogoPI(codigo) + "/opcoes" : null;
+ const opcoes = [
+   useData<Opcoes>(rotaOpcoes("PTN")), useData<Opcoes>(rotaOpcoes("PRG")),
+   useData<Opcoes>(rotaOpcoes("MRC")), useData<Opcoes>(rotaOpcoes("DI")),
+   useData<Opcoes>(rotaOpcoes("IG")), useData<Opcoes>(rotaOpcoes("TCI")),
+ ];
+ const dadosOpcoes = opcoes.flatMap(consulta => consulta.data ? [consulta.data] : []);
+ const referencias = [...new Map(dadosOpcoes.flatMap(dados => dados.instituicoes.map(ref => [ref.id, ref] as const))).values()];
+ const classificacoes = [...new Map(dadosOpcoes.flatMap(dados => dados.classificacoes
+   .map(item => [JSON.stringify([item.dimensao, item.codigo, item.versao]), item] as const)))];
+ const territorios = [...new Set(dadosOpcoes.flatMap(dados => dados.territorios))].sort();
+ const eventos = [...new Set(dadosOpcoes.flatMap(dados => dados.eventos))].sort();
+ const anos = [...new Set(dadosOpcoes.flatMap(dados => dados.anos_entrada ?? []))].sort((a, b) => a - b);
+ const params=new URLSearchParams();if(q.trim())params.set("q",q.trim());if(de)params.set("ano_de",de);if(ate)params.set("ano_ate",ate);if(cob)params.set("cobertura",cob);if(mun)params.set("municipio",mun);if(ti)params.set("territorio",ti);if(ev)params.set("evento",ev);if(evAno)params.set("ano_evento",evAno);if(somenteAtos)params.set("medida","ATOS");
  instituicoesOcultas.forEach(id => params.append("ocultar_instituicao", id));
- if (inst && instituicaoAdicional && inst !== instituicaoAdicional) {
-   params.set("instituicao_adicional", instituicaoAdicional);
-   params.set("combinar_instituicoes", instituicaoPerfil ? "TODAS" : combinar);
- }
- if (op.data?.busca_autoria) {
-   if (autor1.trim().length >= 3) params.set("autor1", autor1.trim());
-   if (autor2.trim().length >= 3) params.set("autor2", autor2.trim());
- }
+ if (instituicao) params.set("instituicao", instituicao);
  if(classe){const [d,c,v]=JSON.parse(classe) as [string,string,string|null];params.set("dimensao",d);params.set("codigo",c);if(v!==null)params.set("versao",v);}
  if(natureza)params.set("natureza",natureza);if(apresentacao)params.set("apresentacao",apresentacao);if(tipoIG)params.set("tipo_ig",tipoIG);if(servico)params.set("servico",servico);
- const resumo=useData<ResumoCatalogoPI>(`${base}/resumo?${params}`);const list=useData<Lista>(`${base}?${params}&pagina=${pagina}&por_pagina=20`);
- function change(fn:(v:string)=>void,v:string){fn(v);Spag(1);Spid("");}
+ const resumo=useData<ResumoCatalogoPI>(base ? `${base}/resumo?${params}` : null);const list=useData<Lista>(base ? `${base}?${params}&pagina=${pagina}&por_pagina=20` : null);
+ function change<T>(fn:(v:T)=>void,v:T){fn(v);Spag(1);Spid("");}
  function limparFiltros() {
    setSomenteAtos(false);
-   setSoCompartilhados(false);
-   setCombinar("QUALQUER");
+   setInstituicao("");
    setInstituicoesOcultas([]);
-   [Sinst, setInstituicaoAdicional, setAutor1, setAutor2, Sq, Sde, Sate, Sclasse, Scob, Smun, Sti, Sev, SevAno, Snatureza, Sapresentacao, StipoIG, Sservico]
+   setTextoBusca("");
+   setBusca("");
+   [Sde, Sate, Sclasse, Scob, Smun, Sti, Sev, SevAno, Snatureza, Sapresentacao, StipoIG, Sservico]
      .forEach(limpar => limpar(""));
    Spag(1);
    Spid("");
  }
- const err=resumo.erro||list.erro||op.erro;
+ const err=resumo.erro || list.erro || opcoes.find(consulta => consulta.erro)?.erro;
  const vinculosPendentes = resumo.data?.meta?.estado_cobertura === "SEM_ASSOCIACAO_INSTITUCIONAL_CONFIRMADA";
- const especificos = op.data?.especificos;
- const municipios = [...new Map(op.data?.instituicoes.map(r => [r.codigo_ibge, r]) ?? []).values()];
- return <section className="jd-panel jd-patentes"><Titulo>{cfg.titulo}</Titulo>
- <p>Consulte pedidos das referências institucionais mapeadas.</p>
- {vinculosPendentes && <p><strong>Vínculos institucionais a confirmar.</strong> {modalidade === "IG"
-   ? "Há nove processos com participante de UF Bahia declarada em revisão no console."
-   : "A edição da BADEPI não trouxe participante com UF Bahia declarada para TCI."}{" "}
-   <Link className="jd-source" href="/cobertura">Consultar fontes e cobertura</Link>
- </p>}
- <details className="jd-processo-secao"><summary>Cobertura e limites dos dados</summary>
-   <aside className="jd-notice"><strong>Consulta técnica em revisão</strong><p>Regra JD_BAHIA_1.0.0. A participação no processo e a situação jurídica têm critérios próprios de conferência.</p></aside>
-   {resumo.data?.meta?.limites_modalidade && <ul>{resumo.data.meta.limites_modalidade.map(l=><li key={l}>{l}</li>)}</ul>}
-   {resumo.data && <ul>
-     <li>{resumo.data.cobertura.sem_titulo} sem título</li>
-     <li>{resumo.data.cobertura.sem_classificacao} sem classificação</li>
-     <li>{resumo.data.cobertura.sem_eventos} sem eventos associados</li>
-   </ul>}
-   {!instituicaoPerfil && resumo.data?.pendentes_no_piloto != null && <p>{resumo.data.pendentes_no_piloto} casos pendentes das referências mapeadas, fora da lista elegível.</p>}
- </details>
- <fieldset className={styles.filtros}>
+ const especificos = dadosOpcoes[0]?.especificos;
+ const municipios = [...new Map(referencias.map(r => [r.codigo_ibge, r])).values()];
+ const instituicaoDoAtalho = referencias.find(ref => ref.id === instituicao);
+ const filtros = <form role="search" aria-label="Propriedade intelectual" onSubmit={event => {
+   event.preventDefault();
+   change(setBusca, textoBusca.trim());
+ }}>
+ <fieldset className={indicadores ? styles.filtros + " " + styles.buscaPrincipal : styles.filtros}>
    <legend>Filtros</legend>
-   {!!instituicoesOcultas.length && <p>Instituições ocultas em Dados Gráficos: {op.data?.instituicoes
+   {!!instituicoesOcultas.length && <p>Instituições ocultas em Dados Gráficos: {referencias
      .filter(referencia => instituicoesOcultas.includes(referencia.id)).map(referencia => referencia.sigla).join(", ") || instituicoesOcultas.length}</p>}
-   <div className={styles.campos}>
-     <label className={styles.instituicao}>Instituição
-       <select value={inst} disabled={!!instituicaoPerfil}
-         title={instituicaoPerfil ? `${instituicaoPerfil.sigla} · ${instituicaoPerfil.nome}` : undefined}
-         onChange={e => {
-           const atual = e.target.value;
-           change(Sinst, atual);
-           if (!atual || atual === instituicaoAdicional) setInstituicaoAdicional("");
-         }}>
-         {instituicaoPerfil
-           ? <option value={instituicaoPerfil.id}>{instituicaoPerfil.sigla} · {instituicaoPerfil.nome}</option>
-           : <>
-             <option value="">Todas as referências</option>
-             {op.data?.instituicoes.map(r => <option value={r.id} key={r.id}>{r.sigla} · {r.nome}</option>)}
-           </>}
-       </select>
-     </label>
-     <label>Busca geral
-       <input type="search" value={q} maxLength={200}
-         placeholder={op.data?.busca_autoria ? "Título, pedido, protocolo ou nome" : "Pedido, título ou instituição"}
-         onChange={e => change(Sq, e.target.value)} />
-     </label>
-     <label>Ano inicial
-       <input type="number" min="1000" max="9999" value={de} onChange={e => change(Sde, e.target.value)} />
-     </label>
-     <label>Ano final
-       <input type="number" min="1000" max="9999" value={ate} onChange={e => change(Sate, e.target.value)} />
-     </label>
-     {inst && <>
-       <label className={styles.instituicao}>{instituicaoPerfil ? "Também vinculada a" : "Segunda instituição"}
-         <select value={instituicaoAdicional} onChange={e => change(setInstituicaoAdicional, e.target.value)}>
-           <option value="">Selecione, se desejar</option>
-           {op.data?.instituicoes.filter(r => r.id !== inst).map(r =>
-             <option key={r.id} value={r.id}>{r.sigla} · {r.nome}</option>)}
-         </select>
-       </label>
-       {instituicaoAdicional && !instituicaoPerfil && <label>Combinar instituições
-         <select value={combinar} onChange={e => { setCombinar(e.target.value === "TODAS" ? "TODAS" : "QUALQUER"); Spag(1); Spid(""); }}>
-           <option value="QUALQUER">Qualquer uma</option>
-           <option value="TODAS">Somente em comum</option>
-         </select>
-       </label>}
-     </>}
-     {op.data?.busca_autoria && <>
-       <label>Autor ou inventor
-         <input type="search" value={autor1} maxLength={120} placeholder="Pelo menos 3 caracteres" onChange={e => change(setAutor1, e.target.value)} />
-       </label>
-       <label>Segundo autor ou inventor
-         <input type="search" value={autor2} maxLength={120} placeholder="Em coautoria no mesmo pedido" onChange={e => change(setAutor2, e.target.value)} />
-       </label>
-     </>}
-     <label>{cfg.classificacao}
-       <select value={classe} disabled={!op.data?.classificacoes.length} onChange={e => change(Sclasse, e.target.value)}>
-         <option value="">{op.data && !op.data.classificacoes.length ? "Sem classificação disponível" : "Todas as classificações"}</option>
-         {op.data?.classificacoes.map(c => {
-           const chave = JSON.stringify([c.dimensao, c.codigo, c.versao]);
+   {instituicao && <p>Instituição selecionada em Dados Gráficos{instituicaoDoAtalho && ` · ${instituicaoDoAtalho.sigla}`}</p>}
+   <div className={styles.topo}>
+       <div className={styles.rotuloBusca}>
+         <label htmlFor={idBusca}>Buscar</label>
+         <AjudaCampoPI campo="a busca">Use aspas para frases exatas, AND para exigir termos e OR para buscar alternativas.</AjudaCampoPI>
+       </div>
+       <input className={styles.buscaGeral} id={idBusca} type="search" value={textoBusca} maxLength={200}
+         placeholder="O que você busca?" onChange={e => {
+           const valor = e.target.value;
+           setTextoBusca(valor);
+           if (!indicadores || !valor.trim()) change(setBusca, valor.trim());
+         }} />
+     <div className={styles.anos}>
+       <SeletorAno rotulo="Ano inicial" valor={de} anos={anos} maximo={ate ? Number(ate) : undefined}
+         alterar={ano => change(Sde, ano)} />
+       <SeletorAno rotulo="Ano final" valor={ate} anos={anos} minimo={de ? Number(de) : undefined}
+         alterar={ano => change(Sate, ano)} />
+     </div>
+     <div className={styles.acoes}>
+       {indicadores && <button className={styles.limpar} type="submit">Buscar</button>}
+       {voltarTodas && <button className="jd-button-secundario" type="button" onClick={() => {
+         change(setBusca, textoBusca.trim());
+         voltarTodas();
+       }}>Todas as modalidades</button>}
+       <button className={styles.limpar} type="button" onClick={limparFiltros}>Limpar filtros</button>
+     </div>
+   </div>
+   <details className={styles.maisFiltros}>
+     <summary>Mais filtros</summary>
+     <div className={styles.campos}>
+     <label>{cfg?.classificacao ?? "Classificação"}
+       <select value={classe} disabled={!classificacoes.length && !classe} onChange={e => change(Sclasse, e.target.value)}>
+         <option value="">{dadosOpcoes.length > 0 && !classificacoes.length ? "Sem classificação disponível" : "Todas as classificações"}</option>
+         {classe && !classificacoes.some(([chave]) => chave === classe) &&
+           <option value={classe}>{(JSON.parse(classe) as string[])[1]}</option>}
+         {classificacoes.map(([chave, c]) => {
+           const descricao = descricaoClassificacao(c.dimensao, c.codigo, c.descricao);
            return <option key={chave} value={chave}>
-             {c.dimensao}: {c.codigo}{c.versao && ` · ${c.versao}`}{c.descricao && ` · ${c.descricao}`}
+             {dimensaoClassificacao(c.dimensao)}: {c.codigo}{c.versao && ` · ${c.versao}`}{descricao && ` · ${descricao}`}
            </option>;
          })}
        </select>
@@ -191,24 +192,18 @@ export function CatalogoPI({instituicaoPerfil,modalidade="PTN",tituloSecundario=
          {especificos?.CODSERVICO?.map(v => <option key={v}>{v}</option>)}
        </select>
      </label>}
-     <label>Participação institucional
-       <select value={soCompartilhados ? "compartilhados" : ""} onChange={e => {
-         setSoCompartilhados(!!e.target.value); Spag(1); Spid("");
-       }}>
-         <option value="">Todos os processos</option>
-         <option value="compartilhados">Somente processos compartilhados</option>
-       </select>
-     </label>
      <label>Município da referência
        <select value={mun} onChange={e => change(Smun, e.target.value)}>
          <option value="">Todos</option>
+         {mun && !municipios.some(ref => ref.codigo_ibge === mun) && <option value={mun}>{mun}</option>}
          {municipios.map(r => <option key={r.codigo_ibge} value={r.codigo_ibge}>{r.municipio}</option>)}
        </select>
      </label>
      <label>Território da referência
-       <select value={ti} disabled={!op.data?.territorios.length} onChange={e => change(Sti, e.target.value)}>
-         <option value="">{op.data && !op.data.territorios.length ? "Validação territorial pendente" : "Todos os territórios"}</option>
-         {op.data?.territorios.map(t => <option key={t} value={t}>{t}</option>)}
+       <select value={ti} disabled={!territorios.length && !ti} onChange={e => change(Sti, e.target.value)}>
+         <option value="">{dadosOpcoes.length > 0 && !territorios.length ? "Validação territorial pendente" : "Todos os territórios"}</option>
+         {ti && !territorios.includes(ti) && <option>{ti}</option>}
+         {territorios.map(t => <option key={t} value={t}>{t}</option>)}
        </select>
      </label>
      <label>Lacuna
@@ -231,22 +226,30 @@ export function CatalogoPI({instituicaoPerfil,modalidade="PTN",tituloSecundario=
      <label>Código de evento
        <select value={ev} onChange={e => change(Sev, e.target.value)}>
          <option value="">Todos</option>
-         {op.data?.eventos.map(c => <option key={c}>{c}</option>)}
+         {ev && !eventos.includes(ev) && <option>{ev}</option>}
+         {eventos.map(c => <option key={c}>{c}</option>)}
        </select>
      </label>
      <label>Ano de publicação do evento
        <input type="number" min="1000" max="9999" value={evAno} onChange={e => change(SevAno, e.target.value)} />
      </label>
-     <div className={styles.acoes}>
-       <button className={styles.limpar} type="button" onClick={limparFiltros}>Limpar filtros</button>
-       <a className={styles.exportar} href={`${base}/exportar?${params}`}>Exportar lista (CSV)</a>
      </div>
-   </div>
+   </details>
  </fieldset>
- {err?<div role="alert" className="jd-error"><p>{err}</p><button onClick={()=>{resumo.retry();list.retry();op.retry();}}>Tentar novamente</button></div>:<>
+ </form>;
+ return <>
+ {indicadores && <>{filtros}{indicadores}</>}
+ <div id={painelId}>
+ {modalidade && cfg && base ? <section className="jd-panel jd-patentes"><Titulo><IconeModalidade modalidade={modalidade} inline />{cfg.titulo}</Titulo>
+ {vinculosPendentes && <p><strong>Vínculos institucionais a confirmar.</strong> {modalidade === "IG"
+   ? "Há nove processos com participante de UF Bahia declarada em revisão no console."
+   : "A edição da BADEPI não trouxe participante com UF Bahia declarada para TCI."}{" "}
+   <Link className="jd-source" href="/cobertura">Consultar fontes e cobertura</Link>
+ </p>}
+ {!indicadores && filtros}
+ {err?<div role="alert" className="jd-error"><p>{err}</p><button onClick={()=>{resumo.retry();list.retry();opcoes.filter(consulta => consulta.erro).forEach(consulta => consulta.retry());}}>Tentar novamente</button></div>:<>
  <details className="jd-processo-secao"><summary>Dados Gráficos</summary>
- {resumo.data ? <><IndicadorAtos atos={resumo.data.atos_observados} pedidos={vinculosPendentes ? null : resumo.data.pedidos_no_filtro}
-   selecionarAno={vinculosPendentes ? undefined : ano=>{setSomenteAtos(true);change(SevAno,String(ano));}} />
+ {resumo.data ? <><IndicadorAtos atos={resumo.data.atos_observados} pedidos={vinculosPendentes ? null : resumo.data.pedidos_no_filtro} />
    <details><summary>{somenteAtos ? "Ano de entrada dos processos com ato" : "Série por ano de entrada no INPI"}</summary>
      {resumo.data.series.length ? <GraficoAnual itens={resumo.data.series} rotulo="Série por ano de entrada no INPI"
        selecionar={anoEntrada => {
@@ -263,5 +266,11 @@ export function CatalogoPI({instituicaoPerfil,modalidade="PTN",tituloSecundario=
  </details>
  {list.data?<><h2>Processos encontrados ({list.data.total})</h2>{!list.data.total&&<p>{somenteAtos ? "Sem processo com ato documentado neste filtro. Consulte o período da fonte em Dados Gráficos." : "Sem ocorrência elegível neste filtro. Isso não comprova ausência de produção ou atividade institucional."}</p>}<ListaProcessosPI itens={list.data.items} abrir={Spid} rotulo={modalidade === "PTN" ? "Patentes encontradas" : cfg.titulo} /><nav className="jd-pagination" aria-label="Paginação de processos"><button disabled={pagina===1} onClick={()=>Spag(p=>p-1)}>Anterior</button><span>Página {pagina} de {Math.max(1,Math.ceil(list.data.total/20))}</span><button disabled={pagina*20>=list.data.total} onClick={()=>Spag(p=>p+1)}>Próxima</button></nav></>:<p role="status">Consultando lista…</p>}</>}
  {pid&&<DetalheProcessoPI key={pid} pid={pid} base={base} titulo={cfg.titulo} filtros={params.toString()} fechar={()=>{Spid("");requestAnimationFrame(()=>document.getElementById(`abrir-${pid}`)?.focus());}}/>}
- </section>;
+ </section> : <>
+ {err && <div role="alert" className="jd-error"><p>{err}</p><button type="button"
+   onClick={() => opcoes.filter(consulta => consulta.erro).forEach(consulta => consulta.retry())}>Tentar novamente</button></div>}
+ {params.size > 0 && resultadosGerais?.(params)}
+ </>}
+ </div>
+ </>;
 }

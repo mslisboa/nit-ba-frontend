@@ -15,8 +15,7 @@
 .gradeMedidas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .gradePi { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .seletorPi { margin: 16px 0; grid-auto-rows: 1fr; }
-.seletorPi .medida { align-content: stretch; overflow-wrap: anywhere; }
-.seletorPi .medidaTexto { align-self: stretch; grid-template-rows: auto auto 1fr; }
+.seletorPi .medida { min-height: 86px; overflow-wrap: anywhere; }
 .medida {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr);

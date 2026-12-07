@@ -13,7 +13,6 @@
 .legenda button[aria-pressed="false"] { color: var(--muted); }
 .legenda button[aria-pressed="false"]::before { background: transparent; border: 1px solid var(--cor-serie); }
 .legenda button:hover { border-color: var(--cor-serie); }
-.serie + .serie { margin-top: 1.25rem; }
 .cabecalhoSerie { display: flex; align-items: end; justify-content: space-between; gap: .5rem 1.25rem; flex-wrap: wrap; }
 .cabecalhoModalidade { align-items: center; }
 .cabecalhoSerie.cabecalhoModalidade h3 { margin: 0; }

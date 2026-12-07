@@ -18,7 +18,12 @@ describe("amostra pública do JD", () => {
       const ids = new Set<string>();
       for (let pagina = 1; pagina <= Math.ceil(total / 100); pagina++) {
         const lote = pagina === 1 ? lista : await consulta(rota, `por_pagina=100&pagina=${pagina}`).json();
-        for (const item of lote.items) ids.add(item.processo_id);
+        for (const item of lote.items) {
+          ids.add(item.processo_id);
+          if (rota[0] === "patentes" || rota[1] === "PRG" || rota[1] === "DI") {
+            expect(item.autores_documentados.length).toBeGreaterThan(0);
+          }
+        }
       }
       expect(ids.size).toBe(total);
     }
@@ -39,6 +44,11 @@ describe("amostra pública do JD", () => {
     const { items } = await consulta(["instituicoes"], "q=IFBA").json();
     const ifba = items.find((i: { sigla: string }) => i.sigla === "IFBA");
     const { series } = await consulta(["instituicoes", ifba.id]).json();
+    const opcoes = await consulta(["patentes", "opcoes"], `instituicao=${ifba.id}`).json();
+    const anosPatentes = series
+      .filter((s: { modalidade: string; ano_entrada: string | null }) => s.modalidade === "PTN" && s.ano_entrada !== null)
+      .map((s: { ano_entrada: string }) => Number(s.ano_entrada)).sort((a: number, b: number) => a - b);
+    expect(opcoes.anos_entrada).toEqual(anosPatentes);
     const ano = series.find((s: { modalidade: string }) => s.modalidade === "PTN");
     const filtros = `instituicao=${ifba.id}&ano_de=${ano.ano_entrada}&ano_ate=${ano.ano_entrada}`;
     const lista = await consulta(["patentes"], filtros).json();
@@ -80,5 +90,39 @@ describe("amostra pública do JD", () => {
     expect(filtrado.total).toBe(grupos.filter(g => g.instituicoes.some(id => id !== primeira)).reduce((total, g) => total + g.total, 0));
     const intersecao = await consulta(["patentes"], `instituicao=${primeira}&instituicao_adicional=${segunda}&combinar_instituicoes=TODAS`).json();
     expect(intersecao.total).toBe(grupos.filter(g => g.instituicoes.includes(primeira) && g.instituicoes.includes(segunda)).reduce((total, g) => total + g.total, 0));
+  });
+
+  it("busca parcerias por operadores ou seletores e mantém o escopo do perfil", async () => {
+    const { instituicoes } = await consulta(["patentes", "opcoes"]).json();
+    const uesb = instituicoes.find((i: { sigla: string }) => i.sigla === "UESB").id;
+    const ifbaiano = instituicoes.find((i: { sigla: string }) => i.sigla === "IF BAIANO").id;
+    const parceria = await consulta(["patentes"], 'q=UESB+AND+%22IF+Baiano%22').json();
+    expect(parceria.items).toEqual(expect.arrayContaining([expect.objectContaining({ numero_original: "102025004413" })]));
+    const ids = `instituicoes=${uesb}&instituicoes=${ifbaiano}`;
+    expect((await consulta(["patentes"], `${ids}&combinar_instituicoes=TODAS`).json()).total).toBe(parceria.total);
+    const ou = await consulta(["patentes"], 'q=UESB+OR+%22IF+Baiano%22').json();
+    expect((await consulta(["patentes"], ids).json()).total).toBe(ou.total);
+    expect((await consulta(["patentes"], `instituicao=${uesb}&instituicoes=${ifbaiano}`).json()).total).toBe(parceria.total);
+  });
+
+  it("busca frases e classificações e filtra os criadores com nomes públicos", async () => {
+    const { items: [pedido] } = await consulta(["patentes"], "q=102019013903").json();
+    const frase = new URLSearchParams({ q: '"dispositivo coletor" AND "C12M 1/22"' });
+    const encontrado = await consulta(["patentes"], frase.toString()).json();
+    expect(encontrado.items).toEqual(expect.arrayContaining([expect.objectContaining({ processo_id: pedido.processo_id })]));
+    expect((await consulta(["patentes"], 'q=%22coletor+dispositivo%22').json()).total).toBe(0);
+    const detalhe = await consulta(["patentes", pedido.processo_id]).json();
+    expect(detalhe.processo.autores_documentados).toEqual(pedido.autores_documentados);
+    expect(pedido.autores_documentados.length).toBeGreaterThanOrEqual(2);
+    const [primeiro, segundo] = pedido.autores_documentados;
+    const coautoria = new URLSearchParams([["criadores", primeiro], ["criadores", segundo], ["combinar_criadores", "TODAS"]]);
+    const todos = await consulta(["patentes"], coautoria.toString()).json();
+    expect(todos.items).toEqual(expect.arrayContaining([expect.objectContaining({ processo_id: pedido.processo_id })]));
+    coautoria.append("criadores", "Nome sem correspondência");
+    expect((await consulta(["patentes"], coautoria.toString()).json()).total).toBe(0);
+    coautoria.set("combinar_criadores", "QUALQUER");
+    expect((await consulta(["patentes"], coautoria.toString()).json()).total).toBeGreaterThanOrEqual(todos.total);
+    const porNome = new URLSearchParams({ q: `"${primeiro}"` });
+    expect((await consulta(["patentes"], porNome.toString()).json()).total).toBeGreaterThanOrEqual(1);
   });
 });

@@ -1,0 +1,3 @@
+.icone { width: 18px; height: 18px; flex: none; object-fit: contain; }
+.inline { display: inline-block; margin-inline-end: .4rem; vertical-align: -.2em; }
+.contorno { color: var(--blue); }

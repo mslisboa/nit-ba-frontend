@@ -1,4 +1,5 @@
 import dados from "./amostra-jd.json";
+import { nomesPublicosInpi } from "./autoria-inpi";
 import type { ItemCatalogoPI } from "@/components/lista-processos-pi";
 import type { AtosObservados } from "@/components/atos-pi";
 import type { ModPI, DetalhePI } from "./pi-types";
@@ -22,11 +23,37 @@ const perfis = dados.perfis as unknown as Record<string, Omit<PerfilData, "serie
 const campi = dados.campi as Record<string, CampusEncontrado[]>;
 const modalidades = dados.modalidades as unknown as Record<ModPI, Modalidade>;
 const processos = dados.processos as unknown as Record<ModPI, Registro[]>;
+const nomesPublicos = (registro: Registro) => nomesPublicosInpi(registro.processo.processo_id);
 const aviso = "Cópia do recorte público do JD na BADEPI v12. As contagens refletem a edição e os vínculos da data da exportação.";
 export const dataAmostra = dados.data;
 
 const unico = (valores: string[]) => Array.from(new Set(valores)).sort();
 const normal = (texto: string) => texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+const normalBusca = (texto: string) => normal(texto).trim().replace(/\s+/g, " ");
+
+function gruposBusca(consulta: string) {
+  const grupos: string[][] = [[]];
+  for (const [, frase, palavra] of consulta.matchAll(/"([^"]*)(?:"|$)|(\bBR\s+\d[\d./-]*|[^\s"]+)/gi)) {
+    const termo = normalBusca(palavra ?? frase);
+    const atual = grupos[grupos.length - 1];
+    if (palavra && termo === "or") {
+      if (atual.length) grupos.push([]);
+    } else if (termo && (!palavra || termo !== "and")) {
+      atual.push(termo);
+    }
+  }
+  return grupos.filter(grupo => grupo.length);
+}
+
+function correspondeBusca(grupos: string[][], textos: string[], numeros: string[]) {
+  const valores = [...textos, ...numeros].map(normalBusca);
+  const numerosCompactos = numeros.map(numero => numero.replace(/\D/g, ""));
+  return grupos.some(grupo => grupo.every(termo => {
+    if (valores.some(valor => valor.includes(termo))) return true;
+    const digitos = termo.replace(/\D/g, "");
+    return !!digitos && /^(?:br\s*)?[\d\s./-]+$/.test(termo) && numerosCompactos.some(numero => numero.includes(digitos));
+  }));
+}
 
 function paginar<T>(items: T[], params: URLSearchParams, padrao = 20) {
   const pagina = Math.max(1, Math.trunc(Number(params.get("pagina"))) || 1);
@@ -102,13 +129,19 @@ function consultarPI(codigo: ModPI, operacao: string | undefined, params: URLSea
   const base = modalidades[codigo];
   const registros = processos[codigo];
   const filtro = (campo: string) => params.get(campo) || "";
-  const instituicoes = unico([filtro("instituicao"), filtro("instituicao_adicional")].filter(Boolean));
+  const multiplas = params.getAll("instituicoes").filter(Boolean);
+  const instituicoes = unico([filtro("instituicao"), filtro("instituicao_adicional"), ...multiplas].filter(Boolean));
+  const obrigatoria = multiplas.length ? filtro("instituicao") : "";
   const ocultas = new Set(params.getAll("ocultar_instituicao"));
   const refs = (r: Registro) => base.referencias.filter(ref => r.referencias.includes(ref.id) &&
     !ocultas.has(ref.id) && (!instituicoes.length || instituicoes.includes(ref.id)) && (!filtro("municipio") || ref.codigo_ibge === filtro("municipio")) &&
     (!filtro("territorio") || ref.territorio === filtro("territorio")));
-  const candidatos = registros.filter(r => refs(r).length > 0 &&
-    (filtro("combinar_instituicoes") !== "TODAS" || instituicoes.every(id => r.referencias.includes(id) && !ocultas.has(id))));
+  const candidatos = registros.filter(r => {
+    const vinculada = (id: string) => r.referencias.includes(id) && !ocultas.has(id);
+    return refs(r).length > 0 &&
+      (!obrigatoria || vinculada(obrigatoria) && multiplas.some(vinculada)) &&
+      (filtro("combinar_instituicoes") !== "TODAS" || instituicoes.every(vinculada));
+  });
 
   if (operacao === "opcoes") {
     const classificacoes = new Map<string, { dimensao: string; codigo: string; versao: string | null; descricao: string | null }>();
@@ -116,7 +149,12 @@ function consultarPI(codigo: ModPI, operacao: string | undefined, params: URLSea
       const chave = JSON.stringify([c.dimensao, c.codigo_original, c.versao_original]);
       classificacoes.set(chave, { dimensao: c.dimensao, codigo: c.codigo_original, versao: c.versao_original, descricao: c.descricao_original });
     }
+    const criadores = [...new Map(candidatos.flatMap(nomesPublicos).map(nome => [normalBusca(nome), nome])).values()]
+      .sort((a, b) => a.localeCompare(b, "pt-BR"));
     return Response.json({ instituicoes: base.referencias, territorios: unico(base.referencias.flatMap(r => r.territorio ? [r.territorio] : [])),
+      anos_entrada: [...new Set(candidatos.flatMap(r =>
+        r.processo.ano_entrada === null ? [] : [r.processo.ano_entrada]))].sort((a, b) => a - b),
+      criadores, busca_autoria: criadores.length > 0,
       classificacoes: [...classificacoes.values()], eventos: unico(candidatos.flatMap(r => r.eventos.flatMap(e => e.codigo_original ? [e.codigo_original] : []))),
       especificos: Object.fromEntries(Object.values(campos).map(campo => [campo, unico(candidatos.flatMap(r => r.processo.campos_modalidade[campo] || []))])) });
   }
@@ -126,14 +164,24 @@ function consultarPI(codigo: ModPI, operacao: string | undefined, params: URLSea
     (!anoEvento || e.data_publicacao?.slice(0, 4) === anoEvento));
   const atos = (r: Registro) => eventos(r).filter(e => e.codigo_original && Object.hasOwn(base.atos.codigos, e.codigo_original.trim()));
   const anosDosAtos = (r: Registro) => unico(atos(r).flatMap(e => e.data_publicacao ? [e.data_publicacao.slice(0, 4)] : [])).map(Number);
-  const termo = normal(filtro("q").trim());
-  const numeroBuscado = /\d/.test(termo) && !/[^br\d\s./-]/.test(termo) ? termo.replace(/\D/g, "") : "";
+  const grupos = gruposBusca(filtro("q"));
+  const criadores = unico(params.getAll("criadores").map(normalBusca).filter(Boolean));
   const falta = faltas[filtro("cobertura") as keyof typeof faltas];
   const pedidos = candidatos.filter(r => {
     const p = r.processo;
-    return (!termo || [p.numero_original, p.titulo ?? "", ...p.instituicoes_confirmadas.map(i => `${i.sigla} ${i.nome}`)]
-      .some(texto => normal(texto).includes(termo)) || Boolean(numeroBuscado && p.numero_original.replace(/\D/g, "").includes(numeroBuscado))) &&
-      (!filtro("compartilhados") || p.compartilhado) && (!falta || lacunas(r)[falta]) &&
+    const nomes = nomesPublicos(r);
+    if (criadores.length) {
+      const temNome = (nome: string) => nomes.some(publico => normalBusca(publico) === nome);
+      if (!(filtro("combinar_criadores") === "QUALQUER" ? criadores.some(temNome) : criadores.every(temNome))) return false;
+    }
+    if (grupos.length) {
+      const numeros = [p.numero_original, ...Object.entries(p.campos_modalidade).flatMap(([campo, valor]) =>
+        valor && (campo.includes("PROTOCOLO") || campo === "NO_PCT") ? [valor] : [])];
+      const textos = [p.titulo ?? "", ...nomes, ...p.instituicoes_confirmadas.flatMap(i => [i.sigla, i.nome]),
+        ...r.classificacoes.flatMap(c => [c.codigo_original, c.descricao_original ?? ""])];
+      if (!correspondeBusca(grupos, textos, numeros)) return false;
+    }
+    return (!filtro("compartilhados") || p.compartilhado) && (!falta || lacunas(r)[falta]) &&
       (!filtro("ano_de") || p.ano_entrada !== null && p.ano_entrada >= Number(filtro("ano_de"))) &&
       (!filtro("ano_ate") || p.ano_entrada !== null && p.ano_entrada <= Number(filtro("ano_ate"))) &&
       (!filtro("codigo") || r.classificacoes.some(c => c.codigo_original === filtro("codigo") &&
@@ -142,18 +190,6 @@ function consultarPI(codigo: ModPI, operacao: string | undefined, params: URLSea
       Object.entries(campos).every(([f, c]) => !filtro(f) || p.campos_modalidade[c] === filtro(f));
   });
   const filtrados = filtro("medida") === "ATOS" ? pedidos.filter(r => atos(r).some(e => e.data_publicacao)) : pedidos;
-  const item = (r: Registro): ItemCatalogoPI => {
-    const processo = { ...r.processo, data_deposito_original: r.data_deposito_original };
-    if (codigo !== "PTN") return processo;
-    const concessao = r.eventos.find(e => e.codigo_original?.trim() === "16.1" && e.data_publicacao);
-    return { ...processo,
-      ipc: unico(r.classificacoes.filter(c => c.dimensao === "IPC").map(c => c.codigo_original.trim()).filter(Boolean)),
-      campos_tecnologicos: unico(r.classificacoes.filter(c => c.dimensao === "CAMPO_TEC")
-        .map(c => c.descricao_original?.trim() || c.codigo_original.trim()).filter(Boolean)),
-      etapa_inpi: processo.etapa_inpi ?? (concessao ? { estado: "CONCESSAO_PUBLICADA", codigo: "16.1", data: concessao.data_publicacao }
-        : { estado: "ETAPA_NAO_CONFIRMADA", codigo: null, data: null }),
-    };
-  };
 
   if (operacao === "resumo") {
     const anosAtos = pedidos.map(anosDosAtos);
@@ -206,9 +242,27 @@ function consultarPI(codigo: ModPI, operacao: string | undefined, params: URLSea
     const registro = filtrados.find(r => r.processo.processo_id === operacao);
     if (!registro) return indisponivel();
     const { eventos, referencias, ...detalhe } = registro;
-    return Response.json({ ...detalhe, processo: item(registro), referencias_na_amostra: referencias.length, despachos: paginar(eventos, params, 10) });
+    return Response.json({ ...detalhe, processo: itemAmostra(registro), referencias_na_amostra: referencias.length, despachos: paginar(eventos, params, 10) });
   }
-  return Response.json(paginar(filtrados.map(item), params));
+  return Response.json(paginar(filtrados.map(itemAmostra), params));
+}
+
+function itemAmostra(r: Registro): ItemCatalogoPI {
+  const processo = { ...r.processo, data_deposito_original: r.data_deposito_original, autores_documentados: nomesPublicos(r) };
+  if (processo.modalidade !== "PTN") return processo;
+  const concessao = r.eventos.find(e => e.codigo_original?.trim() === "16.1" && e.data_publicacao);
+  return { ...processo,
+    ipc: unico(r.classificacoes.filter(c => c.dimensao === "IPC").map(c => c.codigo_original.trim()).filter(Boolean)),
+    campos_tecnologicos: unico(r.classificacoes.filter(c => c.dimensao === "CAMPO_TEC")
+      .map(c => c.descricao_original?.trim() || c.codigo_original.trim()).filter(Boolean)),
+    etapa_inpi: processo.etapa_inpi ?? (concessao ? { estado: "CONCESSAO_PUBLICADA", codigo: "16.1", data: concessao.data_publicacao }
+      : { estado: "ETAPA_NAO_CONFIRMADA", codigo: null, data: null }),
+  };
+}
+
+export function fichaAmostra(modalidade: ModPI, id: string) {
+  const registro = processos[modalidade].find(r => r.processo.processo_id === id);
+  return registro ? itemAmostra(registro) : undefined;
 }
 
 const indisponivel = () => Response.json({ detail: "Consulta indisponível na amostra." }, { status: 404 });

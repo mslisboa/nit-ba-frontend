@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useConsulta } from "@/hooks/use-consulta";
-import { nomeEstrutura, numero } from "@/lib/apresentacao";
+import { nomeEstrutura, nomeInstituicao, numero } from "@/lib/apresentacao";
 import type { Lista } from "@/lib/types";
 import type { ItemCatalogoPI } from "./lista-processos-pi";
 import { baseCatalogoPI, type ModalidadeCatalogo } from "./patentes";
+import { IconeModalidade } from "./icone-modalidade";
+import styles from "./resultados-busca.module.css";
 
 const modalidades = [
   ["PTN", "Patentes"], ["PRG", "Programas de computador"], ["MRC", "Marcas"], ["DI", "Desenhos industriais"],
@@ -16,18 +18,25 @@ function linkPI(modalidade: ModalidadeCatalogo, q: string) {
   return `/propriedade-intelectual?${new URLSearchParams({ modalidade, q })}#consulta-pi`;
 }
 
-function ResultadoPI({ modalidade, rotulo, termo }: { modalidade: ModalidadeCatalogo; rotulo: string; termo: string }) {
-  const params = new URLSearchParams({ q: termo, por_pagina: "3" });
+function ResultadoPI({ modalidade, rotulo, filtros, selecionar }: {
+  modalidade: ModalidadeCatalogo; rotulo: string; filtros: string; selecionar?: (modalidade: ModalidadeCatalogo) => void;
+}) {
+  const params = new URLSearchParams(filtros);
+  params.set("por_pagina", "3");
   const { data, erro, repetir } = useConsulta<{ total: number; items: ItemCatalogoPI[] }>(`${baseCatalogoPI(modalidade)}?${params}`);
 
   return <div>
-    <h3>{rotulo}{data && ` (${numero(data.total)})`}</h3>
+    <div className={styles.cabecalho}>
+      <h3><IconeModalidade modalidade={modalidade} inline />{rotulo}{data && ` (${numero(data.total)})`}</h3>
+      {selecionar && !!data?.items.length && <button className={styles.verResultados} type="button"
+        onClick={() => selecionar(modalidade)}>Ver resultados em {rotulo}</button>}
+    </div>
     {erro ? <p role="alert">Consulta indisponível. <button type="button" onClick={repetir}>Tentar novamente</button></p> :
       !data ? <p role="status">Buscando…</p> : data.items.length ? <>
         <ul>{data.items.map(item => <li key={item.processo_id}>
           <Link className="jd-source" href={linkPI(modalidade, item.numero_original)}>{item.titulo ?? item.numero_original}</Link>
         </li>)}</ul>
-        <Link className="jd-source" href={linkPI(modalidade, termo)}>Ver resultados em {rotulo}</Link>
+        {!selecionar && <Link className="jd-source" href={linkPI(modalidade, params.get("q") ?? "")}>Ver resultados em {rotulo}</Link>}
       </> : <p>Nenhum processo encontrado.</p>}
   </div>;
 }
@@ -42,7 +51,7 @@ export function ResultadosBusca({ termo }: { termo: string }) {
       {erro ? <p role="alert">Consulta indisponível. <button type="button" onClick={repetir}>Tentar novamente</button></p> :
         !data ? <p role="status">Buscando…</p> : data.items.length ? <>
           <ul>{data.items.slice(0, 3).map(item => <li key={item.id}>
-            <Link className="jd-source" href={`/instituicoes/${item.id}`}>{item.nome}</Link>
+            <Link className="jd-source" href={`/instituicoes/${item.id}`}>{nomeInstituicao(item)}</Link>
             {item.estrutura.trim() && <> · {nomeEstrutura(item)}</>}
           </li>)}</ul>
           <Link className="jd-source" href={`/instituicoes?${new URLSearchParams({ q: termo })}`}>Ver resultados em NITs e Instituições</Link>
@@ -50,11 +59,18 @@ export function ResultadosBusca({ termo }: { termo: string }) {
     </section>
     <section className="jd-panel">
       <h2>Propriedade intelectual</h2>
-      {modalidades.map(([modalidade, rotulo]) => <ResultadoPI key={modalidade} {...{ modalidade, rotulo, termo }} />)}
+      <ResultadosModalidadesPI filtros={new URLSearchParams({ q: termo }).toString()} />
     </section>
     <section className="jd-panel">
       <h2>Criadores</h2>
-      <p>Catálogo em integração. <Link className="jd-source" href="/pesquisadores">Abrir Criadores</Link></p>
+      <Link className="jd-source" href={`/pesquisadores?${new URLSearchParams({ q: termo })}`}>Consultar nomes no catálogo de Criadores</Link>
     </section>
   </>;
+}
+
+export function ResultadosModalidadesPI({ filtros, somenteOutras = false, selecionar }: {
+  filtros: string; somenteOutras?: boolean; selecionar?: (modalidade: ModalidadeCatalogo) => void;
+}) {
+  const exibidas = somenteOutras ? modalidades.filter(([codigo]) => codigo === "DI" || codigo === "IG" || codigo === "TCI") : modalidades;
+  return exibidas.map(([modalidade, rotulo]) => <ResultadoPI key={modalidade} {...{ modalidade, rotulo, filtros, selecionar }} />);
 }

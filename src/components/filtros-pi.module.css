@@ -12,27 +12,33 @@
   font-weight: 700;
 }
 
+.buscaPrincipal {
+  margin-block: 0 16px;
+  background: #fff;
+}
+
 .campos {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   align-items: end;
   gap: 12px 14px;
   min-inline-size: 0;
 }
 
-.filtros .campos label {
+.filtros label {
   display: grid;
   gap: 5px;
-  max-inline-size: min(100%, 27rem);
+  min-inline-size: 0;
   color: var(--ink);
   font-size: .82rem;
   font-weight: 650;
   overflow-wrap: anywhere;
 }
 
-.filtros .campos :is(input, select) {
+.filtros :is(input, select) {
   box-sizing: border-box;
-  inline-size: auto;
+  inline-size: 100%;
+  min-inline-size: 0;
   min-block-size: 42px;
   max-inline-size: 100%;
   padding: .45rem .55rem;
@@ -44,38 +50,88 @@
   font-weight: 400;
 }
 
-.filtros .campos input[type="number"] {
-  inline-size: min(100%, 7rem);
-  justify-self: start;
+.topo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem) auto;
+  grid-template-areas:
+    "rotulo anos ."
+    "busca anos acoes";
+  align-items: end;
+  gap: 5px 14px;
+  margin-block-end: 14px;
 }
 
-.filtros .campos input[type="search"] {
-  inline-size: min(100%, 16rem);
-}
-
-.filtros .campos select {
-  field-sizing: content;
-  min-inline-size: min(100%, 5.5rem);
-  max-inline-size: min(100%, 24rem);
-  justify-self: start;
-  text-overflow: ellipsis;
-}
-
-.filtros .campos select:disabled {
-  background-color: #eef2f7;
-}
-
-.filtros .campos .instituicao, .filtros .campos .instituicao select {
-  inline-size: min(100%, 20rem);
-}
-
-.acoes {
+.rotuloBusca {
+  grid-area: rotulo;
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+}
+
+.anos {
+  grid-area: anos;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
-.filtros .acoes :is(button, a) {
+.filtros .buscaGeral,
+.filtros .anos select {
+  min-block-size: 46px;
+}
+
+.filtros .buscaGeral {
+  grid-area: busca;
+  font-size: 1rem;
+}
+
+.filtros select {
+  text-overflow: ellipsis;
+}
+
+.filtros select:disabled {
+  background-color: #eef2f7;
+}
+
+.maisFiltros {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 10px;
+}
+
+.maisFiltros summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.maisFiltros .campos {
+  margin-block-start: 10px;
+}
+
+.acoes {
+  grid-area: acoes;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: end;
+  align-self: center;
+}
+
+@media (max-width: 1120px) {
+  .topo {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
+    grid-template-areas: "rotulo anos" "busca anos" "acoes acoes";
+    row-gap: 8px;
+  }
+}
+
+@media (max-width: 660px) {
+  .topo {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "rotulo" "busca" "anos" "acoes";
+  }
+  .acoes { justify-content: start; }
+}
+
+.filtros .acoes button {
   display: inline-flex;
   align-items: center;
   min-block-size: 42px;
@@ -94,14 +150,4 @@
 
 .filtros .acoes .limpar:hover {
   filter: brightness(.92);
-}
-
-.filtros .acoes .exportar {
-  background: #e0f5e7;
-  border-color: #87ba9c;
-  color: #1b5636;
-}
-
-.filtros .acoes .exportar:hover {
-  background: #ccebd7;
 }

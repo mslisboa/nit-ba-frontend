@@ -1,5 +1,6 @@
-import { dataLegivel, rotuloEtapaPatente } from "@/lib/apresentacao";
+import { dataLegivel, situacaoPatente } from "@/lib/apresentacao";
 import type { EtapaPatente, ItemPI } from "@/lib/pi-types";
+import { NumeroPedidoPI } from "./numero-pedido-pi";
 import styles from "./processos-pi.module.css";
 
 export type ItemCatalogoPI = ItemPI & {
@@ -31,19 +32,15 @@ export function ListaProcessosPI({ itens, abrir, rotulo }: {
   return <ul className={styles.grade} aria-label={rotulo}>
     {itens.map(p => <li className={styles.card} key={p.processo_id}>
       {p.etapa_inpi && <span className={styles.status} data-estado={p.etapa_inpi.estado}>
-        {rotuloEtapaPatente[p.etapa_inpi.estado]}
+        Status: {situacaoPatente[p.etapa_inpi.estado].rotulo}
       </span>}
       <h3 className={styles.tituloCard} id={`titulo-${p.processo_id}`}>{p.titulo || "Título indisponível na fonte"}</h3>
       <dl className={styles.dadosCard}>
-        <div><dt>Número do pedido</dt><dd>{p.numero_original}</dd></div>
+        <div><dt>Número do pedido no INPI</dt><dd><NumeroPedidoPI numero={p.numero_original} /></dd></div>
         <div><dt>Data de depósito</dt><dd>{dataLegivel(p.data_deposito_original) ?? "Não informada na fonte"}</dd></div>
-        {(p.modalidade === "PTN" || p.modalidade === "PRG") && <div className={styles.linhaCompleta}>
-          <dt>{p.modalidade === "PTN" ? "Inventores" : "Autores"}</dt><dd>{resumoDeValores(p.autores_documentados, 2)}</dd>
+        {(p.modalidade === "PTN" || p.modalidade === "PRG" || !!p.autores_documentados?.length) && <div className={styles.linhaCompleta}>
+          <dt>{p.modalidade === "PTN" ? "Criadores" : "Autores"}</dt><dd>{resumoDeValores(p.autores_documentados, 2)}</dd>
         </div>}
-        {p.modalidade === "PTN" && <>
-          <div><dt>Classificação Internacional de Patentes (IPC)</dt><dd>{resumoDeValores(p.ipc)}</dd></div>
-          <div><dt>Campo tecnológico</dt><dd>{resumoDeValores(p.campos_tecnologicos, 2)}</dd></div>
-        </>}
         {classificacao[p.modalidade] && <div className={styles.linhaCompleta}>
           <dt>{classificacao[p.modalidade]}</dt><dd>{resumoDeValores(p.codigos_classificacao)}</dd>
         </div>}
