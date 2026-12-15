@@ -1,9 +1,14 @@
 export type ModPI = "PTN" | "PRG" | "MRC" | "DI" | "IG" | "TCI";
 export type EscopoPI = "RECORTE_BA" | "DOCUMENTO_EXATO_NACIONAL";
 export type EtapaPatente = {
-  estado: "CONCESSAO_PUBLICADA" | "EXAME_DOCUMENTADO" | "DEFERIMENTO_PUBLICADO" | "ETAPA_NAO_CONFIRMADA";
+  estado: "CONCESSAO_PUBLICADA" | "EXAME_DOCUMENTADO" | "DEFERIMENTO_PUBLICADO" |
+    "DEPOSITO_PUBLICADO" | "EXIGENCIA_FORMAL_PUBLICADA" |
+    "EXIGENCIA_EXAME_PUBLICADA" | "EXIGENCIA_ANUIDADE_PUBLICADA" |
+    "PEDIDO_PUBLICADO" | "INDEFERIMENTO_PUBLICADO" | "ARQUIVAMENTO_PUBLICADO" | "DEPOSITO_NAO_EFETUADO" |
+    "RECURSO_PUBLICADO" | "RETOMADA_PUBLICADA" | "RETIRADA_OU_DESISTENCIA_PUBLICADA" | "ETAPA_NAO_CONFIRMADA";
   codigo: string | null;
   data: string | null;
+  rpi?: string | null;
 };
 export type FontePI = { dataset_id: string; arquivo: string; zip: string; membro_sha256: string; zip_sha256: string; run_observacao: string; execucao_etl_id: string; raw_id: string; registro_logico: number; row_hash: string; url_oficial: string };
 export type FotoPI = { identidade: string; identidade_detalhamento: string; identidade_conferencia: string; identidade_derivadas: string; execucao_etl_id: string; verificado_utc: string; limites: string[] };

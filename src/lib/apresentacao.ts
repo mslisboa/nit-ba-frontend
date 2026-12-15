@@ -3,9 +3,20 @@ import type { EtapaPatente } from "./pi-types";
 
 export const situacaoPatente: Record<EtapaPatente["estado"], { rotulo: string; etapa: string; descricao: string }> = {
   CONCESSAO_PUBLICADA: { rotulo: "Concedida", etapa: "Concessão publicada", descricao: "Há despacho de concessão com data." },
-  EXAME_DOCUMENTADO: { rotulo: "Em exame", etapa: "Exame documentado", descricao: "O último despacho disponível indica exame." },
-  DEFERIMENTO_PUBLICADO: { rotulo: "Deferida", etapa: "Deferimento publicado", descricao: "O último despacho registra o deferimento do pedido." },
-  ETAPA_NAO_CONFIRMADA: { rotulo: "Não confirmada", etapa: "Etapa não confirmada", descricao: "O histórico disponível é insuficiente." },
+  EXAME_DOCUMENTADO: { rotulo: "Em exame", etapa: "Exame documentado", descricao: "O despacho indicado documenta a etapa de exame." },
+  DEFERIMENTO_PUBLICADO: { rotulo: "Deferida", etapa: "Deferimento publicado", descricao: "O despacho indicado registra o deferimento do pedido." },
+  DEPOSITO_PUBLICADO: { rotulo: "Depósito publicado", etapa: "Confirmação do depósito", descricao: "O INPI publicou a confirmação do depósito após a conferência formal preliminar." },
+  EXIGENCIA_FORMAL_PUBLICADA: { rotulo: "Exigência formal publicada", etapa: "Exame formal preliminar", descricao: "O INPI publicou uma solicitação de ajuste na documentação do pedido." },
+  EXIGENCIA_EXAME_PUBLICADA: { rotulo: "Exigência para exame", etapa: "Exigência publicada", descricao: "O INPI publicou uma exigência para dar continuidade ao exame do pedido." },
+  EXIGENCIA_ANUIDADE_PUBLICADA: { rotulo: "Exigência de anuidade publicada", etapa: "Complementação de anuidade", descricao: "O INPI publicou uma exigência para regularizar o pagamento da anuidade do pedido." },
+  PEDIDO_PUBLICADO: { rotulo: "Pedido publicado", etapa: "Publicação do pedido", descricao: "O despacho indicado registra a divulgação do pedido na RPI." },
+  INDEFERIMENTO_PUBLICADO: { rotulo: "Indeferimento publicado", etapa: "Decisão sobre o pedido", descricao: "O despacho indicado registra o indeferimento ou a manutenção da decisão." },
+  ARQUIVAMENTO_PUBLICADO: { rotulo: "Arquivamento publicado", etapa: "Arquivamento do pedido", descricao: "O despacho indicado registra o arquivamento ou a sua manutenção." },
+  DEPOSITO_NAO_EFETUADO: { rotulo: "Depósito não efetuado", etapa: "Ato sobre o depósito", descricao: "O despacho indicado registra o arquivamento da documentação ou a anulação da numeração." },
+  RECURSO_PUBLICADO: { rotulo: "Recurso publicado", etapa: "Recurso contra o indeferimento", descricao: "O despacho indicado comunica a apresentação de um recurso." },
+  RETOMADA_PUBLICADA: { rotulo: "Retomada publicada", etapa: "Desarquivamento ou restauração", descricao: "O despacho indicado registra a retomada do pedido." },
+  RETIRADA_OU_DESISTENCIA_PUBLICADA: { rotulo: "Retirada ou desistência", etapa: "Homologação publicada", descricao: "O despacho indicado homologa a retirada ou a desistência do pedido." },
+  ETAPA_NAO_CONFIRMADA: { rotulo: "Não confirmada", etapa: "Etapa não confirmada", descricao: "Os despachos disponíveis não permitem identificar a etapa com segurança." },
 };
 
 export function dataLegivel(valor: string | null | undefined) {

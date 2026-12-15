@@ -24,7 +24,7 @@ O comando é executado na raiz do repositório e abre a interface integrada.
 ### Recorte público do JD
 
 Na primeira visita, a interface abre com o recorte público da BADEPI v12
-exportado do JD Local em 06/12/2026. São 11 instituições, dois campi e 1.336
+exportado do JD Local em 15/12/2026. São 11 instituições, dois campi e 1.336
 processos, incluindo 665 patentes, 482 programas de computador, 137 marcas e
 52 desenhos industriais. A busca, os filtros, os gráficos por instituição e
 os CSVs usam a mesma cópia. Esse modo funciona somente com o frontend.
