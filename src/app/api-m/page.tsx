@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
+import { BarraBusca } from "@/components/barra-busca";
 import { dataLegivel } from "@/lib/apresentacao";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "API M · Observatório de CT&I da Bahia" };
 
 const catalogos = {
-  instituicoes: { titulo: "Instituições", campos: { sigla: "Sigla", tipo: "Tipo", natureza: "Natureza" } },
-  nits: { titulo: "NITs", campos: { sigla: "Sigla", situacao: "Situação" } },
-  pesquisadores: { titulo: "Criadores", campos: { id_lattes: "Lattes", orcid: "ORCID" } },
-  "propriedades-intelectuais": { titulo: "Propriedade intelectual", campos: {
+  instituicoes: { titulo: "Instituições", busca: "Nome da instituição", campos: { sigla: "Sigla", tipo: "Tipo", natureza: "Natureza" } },
+  nits: { titulo: "NITs", busca: "Nome do NIT", campos: { sigla: "Sigla", situacao: "Situação" } },
+  pesquisadores: { titulo: "Criadores", busca: "Nome do criador", campos: { id_lattes: "Lattes", orcid: "ORCID" } },
+  "propriedades-intelectuais": { titulo: "Propriedade intelectual", busca: "Título do pedido", campos: {
     tipo_pi: "Tipo", numero_processo: "Número do processo", data_deposito: "Depósito", situacao: "Situação",
   } },
-  territorios: { titulo: "Territórios", campos: { codigo: "Código" } },
+  territorios: { titulo: "Territórios", busca: "Nome do território", campos: { codigo: "Código" } },
 } as const;
 type Catalogo = keyof typeof catalogos;
 type Registro = { id: number } & Record<string, string | number | null | undefined>;
@@ -58,7 +59,7 @@ export default async function PaginaApiM({ searchParams }: { searchParams: Promi
   const [resumo, resultado] = await Promise.all([
     consultar<Record<string, number>>("indicadores/resumo"), consultar<Resultado>(catalogo, params),
   ]);
-  const { titulo, campos } = catalogos[catalogo];
+  const { titulo, busca, campos } = catalogos[catalogo];
 
   return <div className={styles.pagina}>
     <header><h1>Dados da API M</h1></header>
@@ -71,11 +72,10 @@ export default async function PaginaApiM({ searchParams }: { searchParams: Promi
     </nav>
     <section className="jd-panel" aria-labelledby="catalogo-m">
       <h2 id="catalogo-m">{titulo}</h2>
-      <Form action="/api-m" className={styles.busca}>
+      <Form action="/api-m" className={styles.busca} role="search" aria-label={titulo}>
         <input type="hidden" name="catalogo" value={catalogo} />
-        <input key={`${catalogo}:${q}`} type="search" name="q" aria-label={catalogo === "propriedades-intelectuais" ? "Buscar por título" : "Buscar por nome"}
-          placeholder={catalogo === "propriedades-intelectuais" ? "Buscar por título" : "Buscar por nome"} defaultValue={q} maxLength={250} />
-        <button type="submit" className="jd-button">Buscar</button>
+        <BarraBusca key={`${catalogo}:${q}`} className={styles.barraBusca}
+          campo={{ name: "q", "aria-label": `Buscar em ${titulo.toLowerCase()}`, placeholder: busca, defaultValue: q, maxLength: 250 }} />
         {q && <Link href={destino(catalogo)} prefetch={false}>Limpar busca</Link>}
       </Form>
       {!Array.isArray(resultado?.data) || !resultado.pagination ? <p role="status">A API M está indisponível. Confira se o backend do Mateus está rodando e se o endereço está configurado.</p>

@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import type { Lista, PerfilData, CoberturaData, PresencaTerritorialData } from "@/lib/types";
+import type { Lista, PerfilData, PresencaTerritorialData } from "@/lib/types";
 import { useConsulta } from "@/hooks/use-consulta";
 import { linksInstitucionais, type PoliticaInovacao } from "@/lib/links-institucionais";
 import type { ModalidadeCatalogo } from "@/components/patentes";
-import { anosDoPeriodo, FiltrosPeriodo, pontosNoPeriodo, SerieComparada, type IntervaloAnual } from "@/components/comparacao-institucional";
+import { anosDoPeriodo, FiltrosPeriodo, SeriePorModalidade, type IntervaloAnual } from "@/components/comparacao-institucional";
 import { CartaoInstituicao, IdentificacaoNit, LogoInstitucional } from "@/components/cartao-instituicao";
 import { CatalogoCriadores } from "@/components/catalogo-criadores";
+import { PedidosEmComum } from "@/components/pedidos-em-comum";
+import { BarraBusca } from "@/components/barra-busca";
 import { FaixaIndicadoresPI } from "@/components/faixa-indicadores-pi";
 import { CaminhoGeral, FaixaGeral } from "@/components/visao-geral";
 import styles from "./institucional.module.css";
@@ -31,9 +33,10 @@ function Fonte({ href, children = "Consultar fonte", className = "jd-source" }: 
   return url ? <a className={className} href={url} target="_blank" rel="noopener noreferrer">{children}</a> : <span>Fonte não disponível</span>;
 }
 
-export function Catalogo({ buscaInicial = "", tipoInicial: tipo = "INSTITUIÇÃO" }: {
+export function Catalogo({ buscaInicial = "", tipoInicial: tipo = "INSTITUIÇÃO", somenteNits = false }: {
   buscaInicial?: string;
   tipoInicial?: "INSTITUIÇÃO" | "UNIDADE";
+  somenteNits?: boolean;
 }) {
   const [busca, setBusca] = useState(buscaInicial);
   const [q, setQ] = useState(buscaInicial.length >= 2 ? buscaInicial : "");
@@ -49,6 +52,7 @@ export function Catalogo({ buscaInicial = "", tipoInicial: tipo = "INSTITUIÇÃO
   }, [termoValido]);
 
   const params = new URLSearchParams({ tipo, todos: "true" });
+  if (somenteNits) params.set("estrutura_documentada", "true");
   const opcoes = useConsulta<Lista>(`/api/jd/instituicoes?${params}`);
   if (q) {
     params.set("q", q);
@@ -65,6 +69,7 @@ export function Catalogo({ buscaInicial = "", tipoInicial: tipo = "INSTITUIÇÃO
     item.estado_estrutura === "ESTRUTURA DOCUMENTADA NO PERÍODO DA FONTE" && item.estrutura.trim()
   ).sort((a, b) => nomeEstrutura(a).localeCompare(nomeEstrutura(b), "pt-BR"));
   const presenca = useConsulta<PresencaTerritorialData>("/api/jd/presenca-territorial").data;
+  const criadores = useConsulta<Record<string, number>>("/api/jd/criadores?resumo=instituicoes");
   const porReferencia = new Map(presenca?.items.map(item => [item.id, item.territorio]));
   function limparFiltros() {
     setBusca("");
@@ -74,12 +79,13 @@ export function Catalogo({ buscaInicial = "", tipoInicial: tipo = "INSTITUIÇÃO
     setNit("");
   }
   return <>
-    <FaixaGeral titulo="NITs e Instituições"
-      resumo={data ? <><strong>{numero(total)}</strong><b>{plural(total, "referência", "referências")}</b><small>no filtro atual</small></> : undefined} />
-    <form className={`jd-filters ${styles.filtrosCatalogo}`} role="search" onSubmit={e => { e.preventDefault(); setQ(termoValido); }}>
-      <label className={styles.buscaCatalogo}>Buscar instituição, NIT ou campus
-        <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome, sigla ou município" maxLength={160} />
-      </label>
+    <FaixaGeral titulo="Núcleo de Inovação e Tecnologia - NIT" tituloNoCaminho="NITs" />
+    <form className={styles.filtrosCatalogo} role="search" aria-label="NITs e instituições"
+      onSubmit={e => { e.preventDefault(); setQ(termoValido); }}>
+      <BarraBusca className={styles.buscaCatalogo} campo={{
+        "aria-label": "Buscar instituição, NIT ou campus", placeholder: "Instituição, NIT, campus ou município",
+        maxLength: 160, value: busca, onChange: e => setBusca(e.target.value),
+      }} />
       <label>NIT ou estrutura
         <select value={nit} onChange={e => setNit(e.target.value)} disabled={!nits?.length}>
           <option value="">{nits?.length || !opcoes.data ? "Todos os NITs" : "Sem estrutura documentada"}</option>
@@ -93,7 +99,7 @@ export function Catalogo({ buscaInicial = "", tipoInicial: tipo = "INSTITUIÇÃO
     {!data ? <Mensagem erro={erro} repetir={repetir} /> : <section aria-label="Resultados da consulta">
       <div className="catalog-heading">
         <div>
-          <h2>{tipo === "UNIDADE" ? "Campi e unidades referenciados" : "Instituições referenciadas"}</h2>
+          <h2>{tipo === "UNIDADE" ? "Campi e unidades referenciados" : "NITs por instituição"}</h2>
           <p role="status">{numero(total)} {plural(total, "referência", "referências")} neste filtro</p>
         </div>
         <div className={styles.visualizacao} role="group" aria-label="Visualização dos resultados">
@@ -102,7 +108,9 @@ export function Catalogo({ buscaInicial = "", tipoInicial: tipo = "INSTITUIÇÃO
         </div>
       </div>
       {!total ? <div className="catalog-empty"><h3>Nenhuma referência neste filtro</h3></div> : <div className={visualizacao === "lista" ? styles.lista : styles.cartoes}>
-        {resultado?.map(item => <CartaoInstituicao key={item.id} item={item} territorio={porReferencia.get(item.id)} campi={data.campi_encontrados?.[item.id]} compacto={visualizacao === "lista"} />)}
+        {resultado?.map(item => <CartaoInstituicao key={item.id} item={item} territorio={porReferencia.get(item.id)}
+          campi={data.campi_encontrados?.[item.id]} compacto={visualizacao === "lista"}
+          totalCriadores={criadores.data ? criadores.data[item.id] ?? 0 : undefined} erroCriadores={Boolean(criadores.erro)} />)}
       </div>}
     </section>}
     <details className={styles.nota}><summary>Como interpretar o recorte BA</summary><p>A regra JD_BAHIA_1.0.0 usa o documento exato e o papel elegível da pessoa jurídica. Para uma sede de outro estado, o processo precisa ter vínculo comprovado com a Bahia.</p><p>Os cartões contam pedidos pelo recorte, e “—” indica uma lacuna de contagem. Um pedido compartilhado pode aparecer nos cartões de mais de uma instituição. A localização da referência e a carteira de PI do NIT exigem leituras próprias.</p></details>
@@ -117,9 +125,8 @@ const abasPerfil = [
 
 type AbaPerfil = (typeof abasPerfil)[number][0];
 
-function consultaPiDaInstituicao(sigla: string, modalidade: ModalidadeCatalogo, ano?: string) {
+function consultaPiDaInstituicao(sigla: string, modalidade: ModalidadeCatalogo) {
   const params = new URLSearchParams({ modalidade, q: /\s/.test(sigla) ? `"${sigla}"` : sigla });
-  if (ano) params.set("ano", ano);
   return `/propriedade-intelectual?${params}#consulta-pi`;
 }
 
@@ -128,11 +135,13 @@ function IndicadoresPerfil({ dados, periodo, alterarPeriodo }: {
   periodo: IntervaloAnual;
   alterarPeriodo: (periodo: IntervaloAnual) => void;
 }) {
-  const instituicao = { ...dados.instituicao, cor: "var(--blue)" };
+  const { instituicao } = dados;
   const pontos = dados.series.map(({ modalidade, ano_entrada, processos }) => ({
     modalidade, ano: /^\d{4}$/.test(ano_entrada) ? Number(ano_entrada) : null, total: processos,
   }));
   const anos = anosDoPeriodo(pontos.flatMap(({ ano }) => ano === null ? [] : [ano]));
+  const porModalidade = Object.fromEntries(modalidadesGraficosPI.map(([modalidade]) =>
+    [modalidade, pontos.filter(ponto => ponto.modalidade === modalidade)]));
   const controlesPeriodo = <FiltrosPeriodo anos={anos} periodo={periodo} alterar={alterarPeriodo} />;
 
   return <section>
@@ -142,23 +151,18 @@ function IndicadoresPerfil({ dados, periodo, alterarPeriodo }: {
       return {
         valor: total?.processos != null ? numero(total.processos) : "—",
         descricao: estadoMedida(total),
-        href: `#serie-perfil-${modalidade}`,
+        href: `/propriedade-intelectual?${new URLSearchParams({ modalidade, instituicao: instituicao.id })}#consulta-pi`,
       };
     }} />
     {pontos.length > 0 && <p>Selecione um ano no gráfico para ver os pedidos.</p>}
-    <div className={styles.seriesPerfil}>
-      {modalidadesGraficosPI.map(([modalidade, rotulo]) => {
-        const tituloId = `serie-perfil-${modalidade}`;
-        const serie = pontosNoPeriodo(pontos.filter(ponto => ponto.modalidade === modalidade), periodo);
-        const anoConsulta = (ano: number | null) => ano === null ? "SEM_ANO" : String(ano);
-        return <section className="jd-panel" key={modalidade} aria-labelledby={tituloId}>
-          <SerieComparada individual modalidade={modalidade} titulo={`${rotulo} (Pedidos por ano de entrada)`} tituloId={tituloId}
-            series={[{ instituicao, pontos: serie }]} controlesPeriodo={controlesPeriodo}
-            mensagemVazia="Sem série disponível para esta modalidade no período selecionado."
-            destino={(_, ano) => consultaPiDaInstituicao(instituicao.sigla, modalidade, anoConsulta(ano))} />
-        </section>;
-      })}
-    </div>
+    <section className={`jd-panel ${styles.seriesPerfil}`} aria-labelledby="serie-perfil-modalidades">
+      <SeriePorModalidade tituloId="serie-perfil-modalidades" dados={porModalidade} periodo={periodo}
+        controlesPeriodo={controlesPeriodo} consulta={(ano, modalidade) => {
+          const params = new URLSearchParams({ instituicao: instituicao.id, ano: ano === null ? "SEM_ANO" : String(ano) });
+          if (modalidade) params.set("modalidade", modalidade);
+          return `/propriedade-intelectual?${params}#consulta-pi`;
+        }} />
+    </section>
   </section>;
 }
 
@@ -238,10 +242,6 @@ function PerfilConteudo({ dados, presenca }: { dados: PerfilData; presenca?: Pre
   const paginaInovacao = linkPublico(dados.nit?.url) ?? linkPublico(cadastro?.["Página oficial do NIT / equivalente"]) ?? links?.inovacao;
   const paginaDestaque = links?.inicioInovacao ?? (item.sigla === "UESC" || ifba || ufob ? links?.inovacao : paginaInovacao);
   const fonteResumo = ufrb ? links?.inovacao : undefined;
-  const presencas = dados.presencas ?? [{
-    municipio: item.municipio, uf: item.uf, tipo_localizacao: item.papel_localizacao,
-    territorio: presenca?.territorio, fonte: presenca?.fonte, unidade: undefined,
-  }];
   const lacunas = {
     tecnologias: "O catálogo de tecnologias está pendente de integração.",
     servicos: "Pendente",
@@ -252,7 +252,7 @@ function PerfilConteudo({ dados, presenca }: { dados: PerfilData; presenca?: Pre
 
   return <>
     <header className={styles.perfil}>
-      <CaminhoGeral titulo={item.sigla} paginaMae={{ href: catalogo, rotulo: "NITs e Instituições" }} />
+      <CaminhoGeral titulo={item.sigla} paginaMae={{ href: catalogo, rotulo: "NITs" }} />
       <div className={styles.conteudoPerfil}>
         <LogoInstitucional sigla={item.sigla} />
         <div>
@@ -319,15 +319,7 @@ function PerfilConteudo({ dados, presenca }: { dados: PerfilData; presenca?: Pre
             </dl>
           </section>
         </div>
-        <section className={styles.blocoPerfil}>
-          <h3>Presença por município</h3>
-          <ul>{presencas.map(local => <li key={local.unidade?.id ?? `${local.municipio}/${local.uf}/${local.tipo_localizacao}`}>
-            <strong>{local.municipio}/{local.uf}</strong> · {papelLocalizacao(local.tipo_localizacao)}
-            {local.territorio && ` · ${local.territorio}`}
-            {local.unidade && <> · <Link href={`/instituicoes/${local.unidade.id}`}>{local.unidade.nome}</Link></>}
-            {local.fonte && <> · <Fonte href={local.fonte}>Fonte territorial</Fonte></>}
-          </li>)}</ul>
-        </section>
+        <PedidosEmComum instituicao={item.id} />
       </>}
       {chave === "indicadores" && aba === chave && <IndicadoresPerfil dados={dados} periodo={periodoIndicador}
         alterarPeriodo={setPeriodoIndicador} />}
@@ -346,19 +338,4 @@ export function Perfil({ id }: { id: string }) {
   const presenca = useConsulta<PresencaTerritorialData>("/api/jd/presenca-territorial").data;
   if (!consulta.data) return <Mensagem erro={consulta.erro} repetir={consulta.repetir} />;
   return <PerfilConteudo key={id} dados={consulta.data} presenca={presenca?.items.find(r => r.id === id)} />;
-}
-
-export function Cobertura() {
-  const { data, erro, repetir } = useConsulta<CoberturaData>("/api/jd/cobertura");
-  if (!data) return <Mensagem erro={erro} repetir={repetir} />;
-  if (data.ambiente === "AMOSTRA") return <section className="jd-panel">
-    <h1>Fontes e cobertura</h1>
-    <h2>Recorte público do JD</h2>
-    <p>{data.referencias} referências institucionais e {data.processos} pedidos selecionados da BADEPI v12 · INPI.</p>
-    <p>Um mesmo processo pode aparecer em perfis diferentes e é contado uma vez no catálogo geral.</p>
-    <p>Os indicadores de PI, as listas e os CSVs usam a mesma exportação. As lacunas de dados e de cobertura permanecem identificadas.</p>
-    <ul>{data.limites.map(limite => <li key={limite}>{limite}</li>)}</ul>
-  </section>;
-  const extraidos = data.datasets.filter(d => d.estado === "PROJETADO").length;
-  return <><div className="page-heading"><span className="section-eyebrow">Fontes, recortes e qualidade</span><h1>Cobertura da consulta</h1><p>O que está disponível e o que ainda depende de outra etapa.</p></div><section className="jd-panel"><h2>Dados institucionais e operacionais</h2><p>11 instituições e dois campi separados. Perfis, indicadores e catálogos de patentes, programas de computador, marcas e desenhos industriais usam a mesma projeção elegível no PostgreSQL JD.</p><p>Na camada operacional, {extraidos} dos {data.datasets.length} arquivos têm extração e projeção completas, com {numero(data.contagens.observacao ?? 0)} ocorrências preservadas. As demais extrações permanecem pendentes, sem concluir produção zero.</p><p>Fotografia carregada em {new Date(data.atualizado_em_utc).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} (São Paulo).</p></section><section className="jd-panel"><h2>Limites das medidas</h2><ul>{data.limites.map(l => <li key={l}>{l}</li>)}</ul><p>Na reconciliação com o Anuário foram conferidos 318 pontos: 152 coincidências, 87 diferenças e 79 pendências. A coincidência numérica não determina situação jurídica.</p></section><section className="jd-panel"><h2>Arquivos operacionais</h2><div className="jd-table-wrap"><table><thead><tr><th>Arquivo BADEPI</th><th>Cobertura</th><th>Ocorrências</th></tr></thead><tbody>{data.datasets.map(d => <tr key={d.id}><td>{d.id}</td><td>{d.estado === "PROJETADO" ? "Extração e projeção completas" : "Extração pendente"}</td><td>{d.registros == null ? "Não avaliado" : numero(d.registros)}</td></tr>)}</tbody></table></div></section></>;
 }

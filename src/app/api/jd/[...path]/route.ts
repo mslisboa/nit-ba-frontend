@@ -3,7 +3,8 @@ import { consultarAmostra } from "@/lib/consulta-amostra";
 import { nomesPublicosInpi } from "@/lib/autoria-inpi";
 import { usaBancoJdLocal } from "@/lib/modo-jd";
 
-function incluirAutoresDI<T extends { processo_id: string }>(processo: T) {
+function incluirAutoresDI<T extends { processo_id: string; autores_documentados?: string[] }>(processo: T) {
+  if (processo.autores_documentados !== undefined) return processo;
   const autores = nomesPublicosInpi(processo.processo_id);
   return autores.length ? { ...processo, autores_documentados: autores } : processo;
 }
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
       /^BADEPI:(PRG|MRC|DI|IG|TCI):[a-f0-9]{64}$/.test(path[2]) && path[2].split(":")[1] === path[1]));
   const allowed = catalogo || path[0] === "patentes" && (path.length === 1 || path.length === 2 &&
     (["opcoes", "resumo", "exportar"].includes(path[1]) || /^BADEPI:PTN:[a-f0-9]{64}$/.test(path[1]))) ||
-    path.length === 1 && ["instituicoes", "cobertura", "presenca-territorial"].includes(path[0]) ||
+    path.length === 1 && ["instituicoes", "cobertura", "presenca-territorial", "atualizacoes-pi"].includes(path[0]) ||
     path[0] === "instituicoes" && /^[a-f0-9]{64}$/.test(path[1] ?? "") &&
     (path.length === 2 || path.length === 3 && path[2] === "categorias" ||
       path[2] === "pi" && (path.length === 3 || path.length === 4 &&

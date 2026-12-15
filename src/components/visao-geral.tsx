@@ -19,15 +19,18 @@ export function CaminhoGeral({ titulo, paginaMae }: CaminhoProps) {
   </nav>;
 }
 
-export function FaixaGeral({ titulo, descricao, resumo, paginaMae }: CaminhoProps & {
+export function FaixaGeral({ titulo, tituloNoCaminho = titulo, complementoTitulo, descricao, paginaMae }: CaminhoProps & {
+  tituloNoCaminho?: string;
+  complementoTitulo?: string;
   descricao?: string;
-  resumo?: ReactNode;
 }) {
   return <section className={styles.faixa}>
-    <CaminhoGeral titulo={titulo} paginaMae={paginaMae} />
+    <CaminhoGeral titulo={tituloNoCaminho} paginaMae={paginaMae} />
     <div className={styles.titulo}>
-      <div><h1>{titulo}</h1>{descricao && <p>{descricao}</p>}</div>
-      {resumo && <div className={styles.resumo}>{resumo}</div>}
+      <div>
+        <h1>{titulo}{complementoTitulo && <> <span className={styles.complementoTitulo}>{complementoTitulo}</span></>}</h1>
+        {descricao && <p>{descricao}</p>}
+      </div>
     </div>
   </section>;
 }

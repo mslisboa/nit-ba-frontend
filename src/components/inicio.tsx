@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { BuscaGeral } from "./busca-geral";
+import { AtualizacoesInicio } from "./atualizacoes-inicio";
 import { IconeModalidade } from "./icone-modalidade";
 import { IconePanorama, type CategoriaPanorama } from "./icone-panorama";
 import { useConsulta } from "@/hooks/use-consulta";
@@ -72,15 +73,17 @@ export function Inicio() {
   return <div className={styles.inicio}>
     <section className={styles.hero}>
       <div className={styles.apresentacao}>
-        <h1>Explore a <span>inovação na Bahia</span></h1>
-        <p>Encontre NITs e instituições ou consulte os pedidos de propriedade intelectual.</p>
+        <h1>Explore os Núcleos de Inovação na <span className={styles.bahia}>Bahia</span></h1>
         <BuscaGeral />
         <nav className={styles.atalhos} aria-label="Atalhos por categoria">
+          <Link href="/instituicoes?estrutura_documentada=true"><IconePanorama categoria="nit-n" inline />NITs</Link>
           <Link href="/instituicoes"><IconePanorama categoria="instituicoes" inline />Instituições</Link>
+          <Link href="/propriedade-intelectual"><IconePanorama categoria="ativos-pi" inline />Propriedade intelectual</Link>
           <Link href="/pesquisadores"><IconePanorama categoria="criadores" inline />Criadores</Link>
           <Link href="/propriedade-intelectual?modalidade=PTN#consulta-pi"><IconeModalidade modalidade="PTN" inline />Patentes</Link>
           <Link href="/propriedade-intelectual?modalidade=PRG#consulta-pi"><IconeModalidade modalidade="PRG" inline />Programas de computador</Link>
           <Link href="/propriedade-intelectual?modalidade=MRC#consulta-pi"><IconeModalidade modalidade="MRC" inline />Marcas</Link>
+          <Link href="/indicadores"><IconePanorama categoria="dados-graficos" inline />Dados Gráficos</Link>
         </nav>
       </div>
       <aside className={styles.destaqueTerritorial}>
@@ -93,6 +96,7 @@ export function Inicio() {
       </aside>
     </section>
     <Panorama />
+    <AtualizacoesInicio />
     <PresencaTerritorial id="presenca-territorial" />
   </div>;
 }

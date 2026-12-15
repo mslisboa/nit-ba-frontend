@@ -5,13 +5,10 @@
   background: #ebf2fb;
 }
 .caminho { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; margin-bottom: 16px; color: var(--muted); font-size: .85rem; }
-.caminho a:hover { text-decoration: underline; }
 .titulo { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .titulo h1 { margin: 0; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.12; letter-spacing: -.025em; }
+.complementoTitulo { font-size: .6em; white-space: nowrap; }
 .titulo p { max-width: 62ch; margin: .8rem 0 0; font-size: clamp(1rem, 1.55vw, 1.2rem); line-height: 1.55; color: var(--muted); }
-.resumo { display: grid; align-content: center; flex: 0 0 auto; gap: .3rem; max-width: 12rem; min-width: 9rem; padding: 15px; border: 1px solid var(--line); border-radius: 14px; background: #f8fafd; }
-.resumo strong { color: var(--blue); font-size: 1.75rem; line-height: 1.1; }
-.resumo small { color: var(--muted); }
 .gradeMedidas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .gradePi { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .seletorPi { margin: 16px 0; grid-auto-rows: 1fr; }
@@ -48,8 +45,6 @@
 }
 @media (max-width: 520px) {
   .titulo { align-items: flex-start; flex-direction: column; }
-  .resumo { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; max-width: none; }
-  .resumo small { flex-basis: 100%; }
   .medida { grid-template-columns: 35px minmax(0, 1fr); min-height: 0; padding: 12px; gap: 8px; }
   .icone { width: 35px; height: 35px; }
 }

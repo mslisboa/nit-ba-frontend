@@ -49,7 +49,10 @@ export function LogoInstitucional({ sigla }: { sigla: string }) {
   </div>;
 }
 
-export function CartaoInstituicao({ item, territorio, campi, compacto }: { item: Instituicao; territorio?: string; campi?: CampusEncontrado[]; compacto?: boolean }) {
+export function CartaoInstituicao({ item, territorio, campi, compacto, totalCriadores, erroCriadores }: {
+  item: Instituicao; territorio?: string; campi?: CampusEncontrado[]; compacto?: boolean;
+  totalCriadores?: number; erroCriadores?: boolean;
+}) {
   const nome = nomeInstituicao(item);
   const medidasPI = modalidades.map(([modalidade]) =>
     item.totais.find(t => t.modalidade === modalidade && t.escopo === "RECORTE_BA")
@@ -76,7 +79,12 @@ export function CartaoInstituicao({ item, territorio, campi, compacto }: { item:
         {campi.map(campus => <li key={campus.sigla}><strong>Campus encontrado</strong> · {campus.nome} ({campus.municipio})</li>)}
       </ul> : null}
       <dl className={`${styles.medidas} ${styles.resumo}`} aria-label="Indicadores da referência">
-        <div><dt><IconePanorama categoria="criadores" inline />Criadores</dt><dd className={styles.pendente}>A integrar</dd></div>
+        <div>
+          <dt><IconePanorama categoria="criadores" inline />Criadores</dt>
+          {totalCriadores ? <dd>{numero(totalCriadores)}<small>Em pedidos vinculados à instituição</small></dd> :
+            <dd className={styles.pendente}>{totalCriadores === 0 ? "Sem autoria no recorte" :
+              erroCriadores ? "Contagem indisponível" : "Consultando…"}</dd>}
+        </div>
         <div><dt>Tecnologias</dt><dd className={styles.pendente}>A integrar</dd></div>
         <div>
           <dt><IconePanorama categoria="ativos-pi" inline />Ativos de PI</dt>

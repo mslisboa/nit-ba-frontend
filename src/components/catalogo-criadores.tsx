@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useConsulta } from "@/hooks/use-consulta";
 import { modalidadesGraficosPI, numero } from "@/lib/apresentacao";
 import { modalidadesCriadores, type CatalogoCriadoresData, type Criador, type ModalidadeCriador } from "@/lib/criadores";
 import { IconeModalidade } from "./icone-modalidade";
 import { IconePanorama } from "./icone-panorama";
+import { BarraBusca } from "./barra-busca";
 import { MedidaGeral } from "./visao-geral";
 import { AvatarCriador, PainelCriador } from "./perfil-criador";
 import geral from "./visao-geral.module.css";
@@ -61,16 +61,15 @@ export function CatalogoCriadores({ buscaInicial = "", instituicaoInicial = "", 
   }
 
   return <>
-    <form className={estilos.filtros} data-instituicao-fixa={!!instituicaoFixa} onSubmit={event => {
+    <form className={estilos.filtros} data-instituicao-fixa={!!instituicaoFixa} role="search" aria-label="Criadores" onSubmit={event => {
       event.preventDefault();
       setBusca(texto.trim());
       setPagina(1);
     }}>
-      <label>Buscar por nome
-        <input type="search" placeholder="Digite o nome do criador" maxLength={160} value={texto}
-          onChange={event => setTexto(event.target.value)} />
-      </label>
-      <button type="submit" className={estilos.buscar}>Buscar</button>
+      <BarraBusca className={estilos.barraBusca} campo={{
+        "aria-label": "Buscar criador por nome", placeholder: "Digite o nome do criador",
+        maxLength: 160, value: texto, onChange: event => setTexto(event.target.value),
+      }} />
       {!instituicaoFixa && <label>Instituição vinculada ao pedido
         <select value={instituicao} onChange={event => { setInstituicao(event.target.value); setPagina(1); }}>
           <option value="">Todas as instituições</option>
@@ -100,14 +99,10 @@ export function CatalogoCriadores({ buscaInicial = "", instituicaoInicial = "", 
       <ul className={estilos.modalidades} aria-label="Cobertura de autoria por modalidade">
         {modalidadesGraficosPI.map(([item, rotulo, sigla]) => {
           const modalidadeComAutoria = modalidades.find(codigo => codigo === item);
-          const icone = <IconeModalidade modalidade={item} inline alternativa={sigla} />;
           return <li key={item}>
-            {modalidadeComAutoria ? <>{icone} {rotulo} <strong>{valor(totais?.modalidades[modalidadeComAutoria])}</strong></> :
-              <Link href={`/propriedade-intelectual?${new URLSearchParams({
-                modalidade: item, ...(instituicaoFixa && { instituicao: instituicaoFixa }),
-              })}#consulta-pi`}>
-                {icone} {rotulo} <span>Sem autoria no recorte</span>
-              </Link>}
+            <IconeModalidade modalidade={item} inline alternativa={sigla} /> {rotulo}
+            {modalidadeComAutoria ? <strong>{valor(totais?.modalidades[modalidadeComAutoria])}</strong> :
+              <span className={estilos.semAutoria}>Sem autoria no recorte</span>}
           </li>;
         })}
       </ul>

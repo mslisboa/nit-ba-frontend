@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nomesPublicosInpi } from "./autoria-inpi";
 import { pedidosCriadoresAmostra } from "./criadores-amostra";
-import { consultarCriadores, normalizarNomeCriador } from "./criadores";
+import { consultarCriadores, contarCriadoresPorInstituicao, normalizarNomeCriador } from "./criadores";
 
 const pedidos = pedidosCriadoresAmostra();
 const autorias = pedidos.flatMap(pedido => nomesPublicosInpi(pedido.processo_id).map(nome => ({
@@ -9,6 +9,18 @@ const autorias = pedidos.flatMap(pedido => nomesPublicosInpi(pedido.processo_id)
 })));
 
 describe("catálogo de criadores com o recorte do INPI", () => {
+  it("mantém o total de cada cartão igual ao catálogo da instituição", () => {
+    const contagens = contarCriadoresPorInstituicao(autorias);
+    const geral = consultarCriadores(autorias, new URLSearchParams());
+    expect(Object.keys(contagens)).toHaveLength(geral.totais.instituicoes);
+    for (const { id, sigla } of geral.instituicoes) {
+      const perfil = consultarCriadores(autorias, new URLSearchParams({ instituicao: id }));
+      expect(contagens[id], sigla).toBe(perfil.totais.nomes);
+      if (sigla === "IFBA") expect(contagens[id]).toBe(483);
+    }
+    expect(Object.values(contagens).reduce((soma, total) => soma + total, 0)).toBeGreaterThan(geral.totais.nomes);
+  });
+
   it("conta cada pedido uma vez, inclusive quando há coautoria", () => {
     const dados = consultarCriadores(autorias, new URLSearchParams());
     expect(dados.totais.modalidades).toEqual({ PTN: 665, PRG: 482, DI: 52 });

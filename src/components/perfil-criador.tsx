@@ -1,18 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useConsulta } from "@/hooks/use-consulta";
-import { numero } from "@/lib/apresentacao";
-import { modalidadesCriadores, type CatalogoCriadoresData } from "@/lib/criadores";
-import { GraficoAnual } from "./grafico-anual";
+import { numero, plural } from "@/lib/apresentacao";
+import { modalidadesCriadores, type CatalogoCriadoresData, type ModalidadeCriador } from "@/lib/criadores";
+import { SeriePorModalidade } from "./comparacao-institucional";
 import { IconeModalidade } from "./icone-modalidade";
 import { baseCatalogoPI } from "./patentes";
 import { DetalheProcessoPI } from "./detalhe-processo-pi";
 import { ListaProcessosPI } from "./lista-processos-pi";
 import estilos from "./catalogo-criadores.module.css";
 
-const modalidades = Object.keys(modalidadesCriadores) as (keyof typeof modalidadesCriadores)[];
+const modalidades = Object.keys(modalidadesCriadores) as ModalidadeCriador[];
+const nomesDosPedidos = {
+  todos: ["pedido de propriedade intelectual", "pedidos de propriedade intelectual"],
+  PTN: ["pedido de patente", "pedidos de patente"],
+  PRG: ["programa de computador", "programas de computador"],
+  DI: ["desenho industrial", "desenhos industriais"],
+} as const;
 
 export function AvatarCriador({ nome }: { nome: string }) {
   const partes = nome.trim().split(/\s+/);
@@ -26,17 +32,27 @@ export function PerfilCriador({ id, instituicao, tituloId, nomeInicial, acoes }:
   const params = new URLSearchParams({ perfil: id, por_pagina: "1" });
   if (instituicao) params.set("instituicao", instituicao);
   const { data, erro, repetir } = useConsulta<CatalogoCriadoresData>(`/api/jd/criadores?${params}`);
-  const [modalidade, setModalidade] = useState("");
+  const [modalidade, setModalidade] = useState<ModalidadeCriador | "">("");
+  const [modalidadeDoGrafico, setModalidadeDoGrafico] = useState<ModalidadeCriador | "">("");
   const [anoInicial, setAnoInicial] = useState("");
   const [anoFinal, setAnoFinal] = useState("");
   const [pedidoAberto, setPedidoAberto] = useState("");
+  const tituloGrafico = useId();
+  const tituloPedidos = useId();
   const criador = data?.items[0];
   const nome = criador?.nome ?? nomeInicial;
   const pedidosModalidade = criador?.pedidos.filter(pedido => !modalidade || pedido.modalidade === modalidade) ?? [];
-  const contagens = new Map<number | null, number>();
-  for (const pedido of pedidosModalidade) contagens.set(pedido.ano, (contagens.get(pedido.ano) ?? 0) + 1);
-  const serie = [...contagens].map(([ano, total]) => ({ ano, total }));
-  const anos = [...contagens.keys()].filter((ano): ano is number => ano !== null).sort((a, b) => b - a);
+  const contagens = new Map<ModalidadeCriador, Map<number | null, number>>();
+  for (const pedido of criador?.pedidos ?? []) {
+    if (modalidadeDoGrafico && pedido.modalidade !== modalidadeDoGrafico) continue;
+    const porAno = contagens.get(pedido.modalidade) ?? new Map<number | null, number>();
+    porAno.set(pedido.ano, (porAno.get(pedido.ano) ?? 0) + 1);
+    contagens.set(pedido.modalidade, porAno);
+  }
+  const series = Object.fromEntries([...contagens].map(([codigo, porAno]) =>
+    [codigo, [...porAno].map(([ano, total]) => ({ ano, total }))]));
+  const anosDosPedidos = new Set(pedidosModalidade.map(pedido => pedido.ano));
+  const anos = [...anosDosPedidos].filter((ano): ano is number => ano !== null).sort((a, b) => b - a);
   const pedidos = pedidosModalidade.filter(({ ano }) => {
     if (anoInicial === "sem-ano") return ano === null;
     if (!anoInicial && !anoFinal) return true;
@@ -44,16 +60,32 @@ export function PerfilCriador({ id, instituicao, tituloId, nomeInicial, acoes }:
   });
   const fichas = pedidos.flatMap(pedido => pedido.ficha ? [pedido.ficha] : []);
   const pedidoDetalhe = pedidos.find(pedido => pedido.processo_id === pedidoAberto);
+  const periodo = anoInicial === "sem-ano" ? " sem ano informado" :
+    anoInicial && anoFinal ? (anoInicial === anoFinal ? ` de ${anoInicial}` : ` de ${anoInicial} a ${anoFinal}`) :
+    anoInicial ? ` a partir de ${anoInicial}` : anoFinal ? ` até ${anoFinal}` : "";
+  const [singular, varios] = nomesDosPedidos[modalidade || "todos"];
+  const quantidade = `${numero(pedidos.length)} ${plural(pedidos.length, singular, varios)}`;
 
-  function filtrarModalidade(item: string) {
+  function filtrarModalidade(item: ModalidadeCriador | "") {
     setModalidade(item);
+    setModalidadeDoGrafico(item);
     setAnoInicial("");
     setAnoFinal("");
   }
 
+  function selecionarPedidosDoAno(ano: number | null, categoria: ModalidadeCriador | "" = "") {
+    setModalidade(categoria);
+    if (!categoria) setModalidadeDoGrafico("");
+    setAnoInicial(ano === null ? "sem-ano" : String(ano));
+    setAnoFinal(ano === null ? "" : String(ano));
+  }
+
   return <article className={estilos.perfil} data-modal={!!acoes}>
     <header className={estilos.perfilCabecalho}>
-      {acoes && <div className={estilos.acoesPerfil}>{acoes}</div>}
+      {acoes && <>
+        <span className={estilos.fundoPerfil} aria-hidden="true" />
+        <div className={estilos.acoesPerfil}>{acoes}</div>
+      </>}
       {nome && <div className={estilos.retratoPerfil}>
         <AvatarCriador nome={nome} />
         <small>Foto indisponível</small>
@@ -83,7 +115,7 @@ export function PerfilCriador({ id, instituicao, tituloId, nomeInicial, acoes }:
         </dl>
         <a className={estilos.simcc} target="_blank" rel="noopener noreferrer"
           href={`https://observatoriocti.secti.ba.gov.br/simcc/busca?${new URLSearchParams({ q: criador.nome })}`}>
-          Consultar criador no SIMCC ↗
+          Consultar criador no SIMCC
         </a>
         <details className={estilos.resumoPerfil} open>
           <summary>Resumo demonstrativo</summary>
@@ -107,7 +139,7 @@ export function PerfilCriador({ id, instituicao, tituloId, nomeInicial, acoes }:
               }}>
                 <option value="">Todos</option>
                 {anos.map(item => <option key={item} value={item} disabled={!!anoFinal && item > Number(anoFinal)}>{item}</option>)}
-                {contagens.has(null) && <option value="sem-ano">Sem ano informado</option>}
+                {anosDosPedidos.has(null) && <option value="sem-ano">Sem ano informado</option>}
               </select>
             </label>
             <label>Ano final
@@ -117,15 +149,15 @@ export function PerfilCriador({ id, instituicao, tituloId, nomeInicial, acoes }:
               </select>
             </label>
           </div>
-          {serie.length > 0 && <section className={estilos.graficoPerfil}>
-            <h3>Pedidos por ano de entrada</h3>
-            <GraficoAnual itens={serie} rotulo="Pedidos por ano de entrada" unidade={["pedido", "pedidos"]}
-              selecionar={item => {
-                setAnoInicial(item === null ? "sem-ano" : String(item));
-                setAnoFinal(item === null ? "" : String(item));
-              }} />
+          {contagens.size > 0 && <section className={estilos.graficoPerfil} aria-labelledby={tituloGrafico}>
+            <SeriePorModalidade tituloId={tituloGrafico} dados={series} mostrarLacunas totaisNaLegenda
+              consulta={() => `#${tituloPedidos}`}
+              selecionarAno={(ano, categoria) => selecionarPedidosDoAno(ano, modalidades.find(item => item === categoria))} />
           </section>}
-          <h3 className={estilos.tituloPedidos}>Pedidos de PI documentados no INPI ({numero(pedidos.length)})</h3>
+          <h3 className={estilos.tituloPedidos} id={tituloPedidos} aria-live="polite">
+            {modalidade || periodo ? `Você está vendo ${quantidade}${periodo}` :
+              `Pedidos de PI documentados no INPI (${numero(pedidos.length)})`}
+          </h3>
           {!pedidos.length && <p>Nenhum pedido com esses filtros.</p>}
           {fichas.length > 0 && <ListaProcessosPI itens={fichas} abrir={setPedidoAberto} rotulo="Pedidos do criador" />}
           {pedidos.some(pedido => !pedido.ficha) && <ul className={estilos.listaPerfil} aria-label="Pedidos para consulta no catálogo">
@@ -163,6 +195,7 @@ export function PainelCriador({ id, nome, instituicao, fechar }: {
   id: string; nome: string; instituicao?: string; fechar: () => void;
 }) {
   const painel = useRef<HTMLDialogElement>(null);
+  const iniciouNoFundo = useRef(false);
   const titulo = useId();
   useEffect(() => {
     const dialogo = painel.current;
@@ -173,7 +206,16 @@ export function PainelCriador({ id, nome, instituicao, fechar }: {
       if (anterior instanceof HTMLElement) anterior.focus({ preventScroll: true });
     };
   }, []);
+  function clicouNoFundo({ target, currentTarget }: SyntheticEvent<HTMLDialogElement>) {
+    return target === currentTarget || (target instanceof HTMLElement && target.classList.contains(estilos.fundoPerfil));
+  }
   return <dialog ref={painel} className={estilos.painelPerfil} aria-labelledby={titulo}
+    onPointerDown={event => { iniciouNoFundo.current = event.isPrimary && clicouNoFundo(event); }}
+    onPointerCancel={() => { iniciouNoFundo.current = false; }}
+    onClick={event => {
+      if (iniciouNoFundo.current && clicouNoFundo(event)) fechar();
+      iniciouNoFundo.current = false;
+    }}
     onCancel={event => { event.preventDefault(); fechar(); }}>
     <PerfilCriador id={id} instituicao={instituicao} nomeInicial={nome} tituloId={titulo} acoes={<>
       <Link className="jd-source" href={`/pesquisadores?${new URLSearchParams({

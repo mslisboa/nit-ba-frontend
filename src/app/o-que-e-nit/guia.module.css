@@ -26,7 +26,7 @@
 .atividades article, .grupo article, .siglas article, .etapas li { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: #f9fbfe; }
 .atividades p, .grupo p { margin: 0; }
 .guia .nota, .fonte, .grupo a { font-size: .875rem; }
-.fonte, .grupo a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.fonte, .grupo a { color: var(--blue); overflow-wrap: anywhere; }
 .exemplo { background: #edf4ff; border-color: #ccdafa; }
 .etapas { grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; padding: 0; }
 .etapas li { display: grid; gap: .45rem; align-content: start; background: white; }

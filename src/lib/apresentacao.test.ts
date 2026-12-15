@@ -1,9 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { estadoMedida, legendaMedida, nomeEstrutura, estadoCategoria, plural } from "./apresentacao";
+import { estadoMedida, identidadeEstrutura, legendaMedida, nomeEstrutura, estadoCategoria, plural } from "./apresentacao";
 import type { Total } from "./types";
 
 const medida = (processos: number | null, estado: string): Total => ({ modalidade: "DI", escopo: "RECORTE_BA",
   papel: "depositante", processos, estado, fonte: "Fixture estrutural de apresentação" });
+
+describe("Identificação do NIT", () => {
+  it.each([
+    ["IFBA", "Departamento de Inovação (DINOV)", "NIT - DINOV", "Departamento de Inovação"],
+    ["UEFS", "Agência de Inovação da UEFS (InovaUEFS)", "NIT - Inova UEFS", "Agência de Inovação da UEFS"],
+    ["UESC", "Núcleo de Inovação Tecnológica (NIT-UESC)", "NIT - UESC", "Núcleo de Inovação Tecnológica"],
+    ["IF BAIANO", "Núcleo de Inovação Tecnológica (NIT do IF Baiano)", "NIT - IF BAIANO", "Núcleo de Inovação e Tecnologia"],
+    ["UNIVASF", "Núcleo de Inovação Tecnológica", "NIT - UNIVASF", "Núcleo de Inovação Tecnológica"],
+    ["IFBA-SAJ", "PENDENTE EVIDÊNCIA ESPECÍFICA DA UNIDADE", "NIT - IFBA-SAJ", "Estrutura local de inovação não confirmada"],
+  ])("usa o nome de exibição de %s e preserva a descrição", (sigla, estrutura, titulo, descricao) => {
+    expect(identidadeEstrutura({ sigla, estrutura, estado_estrutura: "" })).toEqual({ titulo, descricao });
+  });
+
+  it("mantém um único prefixo quando o nome já inclui NIT", () => {
+    const item = { sigla: "ICT", estrutura: "NIT - Agência de Inovação", estado_estrutura: "" };
+    expect(identidadeEstrutura(item).titulo).toBe("NIT - Agência de Inovação");
+  });
+});
 
 describe("Semântica das medidas na interface", () => {
   it("distingue falta de cobertura de ausência de ocorrência e de zero observado", () => {

@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { nomesPublicosInpi } from "@/lib/autoria-inpi";
 import { pedidosCriadoresAmostra } from "@/lib/criadores-amostra";
 import { fichaAmostra } from "@/lib/consulta-amostra";
-import { consultarCriadores, normalizarNomeCriador, type PedidoCriador } from "@/lib/criadores";
+import { consultarCriadores, contarCriadoresPorInstituicao, normalizarNomeCriador, type PedidoCriador } from "@/lib/criadores";
 import { usaBancoJdLocal } from "@/lib/modo-jd";
 
 export async function GET(request: NextRequest) {
   try {
-    const perfil = request.nextUrl.searchParams.get("perfil");
+    const params = request.nextUrl.searchParams;
+    const resumoInstitucional = params.get("resumo") === "instituicoes";
+    const perfil = resumoInstitucional ? null : params.get("perfil");
     const local = usaBancoJdLocal();
     let pedidos: PedidoCriador[];
     if (local) {
@@ -24,14 +26,20 @@ export async function GET(request: NextRequest) {
       pedidos = pedidosCriadoresAmostra();
     }
 
-    const autorias = pedidos.flatMap(pedido => nomesPublicosInpi(pedido.processo_id).map(nome => ({
+    const nomesDoPedido = (pedido: PedidoCriador) => pedido.autores_documentados ?? nomesPublicosInpi(pedido.processo_id);
+    const autorias = pedidos.flatMap(pedido => nomesDoPedido(pedido).map(nome => ({
       chave: `inpi:${normalizarNomeCriador(nome)}`, nome, pedido,
     })));
-    const resultado = consultarCriadores(autorias, request.nextUrl.searchParams);
+    if (resumoInstitucional) {
+      return NextResponse.json(contarCriadoresPorInstituicao(autorias), {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    const resultado = consultarCriadores(autorias, params);
     if (perfil) for (const criador of resultado.items) {
       criador.pedidos = criador.pedidos.map(pedido => {
         const ficha = local ? pedido.ficha : fichaAmostra(pedido.modalidade, pedido.processo_id);
-        return ficha ? { ...pedido, ficha: { ...ficha, autores_documentados: nomesPublicosInpi(pedido.processo_id) } } : pedido;
+        return ficha ? { ...pedido, ficha: { ...ficha, autores_documentados: nomesDoPedido(pedido) } } : pedido;
       });
     }
     return NextResponse.json(resultado, {

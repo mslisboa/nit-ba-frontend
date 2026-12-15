@@ -1,0 +1,28 @@
+.tabela table {
+  min-width: 620px;
+  font-size: 13px;
+}
+
+.tabela .edicao {
+  white-space: nowrap;
+}
+
+.fonte {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid #b3c9ef;
+  border-radius: 7px;
+  background: #eaf1ff;
+  color: #16458b;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.fonte:hover {
+  background: #dce8ff;
+  text-decoration: none;
+}

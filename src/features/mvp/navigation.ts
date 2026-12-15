@@ -5,7 +5,7 @@ export const navegacaoMvp = [
     { href: "/o-que-e-nit", label: "O que é um NIT?", icone: "guia" },
   ] },
   { titulo: "Ecossistema", links: [
-    { href: "/instituicoes", label: "NITs e Instituições", icone: "rede" },
+    { href: "/instituicoes", label: "NITs", icone: "nit" },
     { href: "/pesquisadores", label: "Criadores", icone: "pessoas" },
   ] },
   { titulo: "Inovação", links: [

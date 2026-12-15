@@ -1,9 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { consultarAmostra } from "./consulta-amostra";
+import { situacaoPatente } from "./apresentacao";
 
 const consulta = (path: string[], params = "") => consultarAmostra(path, new URLSearchParams(params));
 
 describe("amostra pública do JD", () => {
+  it("filtra a lista e o resumo pelo status exibido nos cartões", async () => {
+    const agrupadas = await consulta(["patentes", "resumo"], "ano_de=2010&por_status=true").json();
+    let total = 0;
+    for (const estado of Object.keys(situacaoPatente)) {
+      const params = new URLSearchParams({ status: estado, ano_de: "2010" }).toString();
+      const lista = await consulta(["patentes"], params).json();
+      const resumo = await consulta(["patentes", "resumo"], params).json();
+      expect(lista.total).toBe(resumo.total);
+      expect(agrupadas.series_por_status[estado] ?? []).toEqual(resumo.series);
+      for (const item of lista.items) expect(item.etapa_inpi.estado).toBe(estado);
+      total += lista.total;
+    }
+    expect(total).toBe(agrupadas.total);
+    expect(total).toBe((await consulta(["patentes"], "ano_de=2010").json()).total);
+  });
+
   it("entrega todo o recorte publicado, com os mesmos totais na lista e no resumo", async () => {
     const catalogos = [
       { rota: ["patentes"], total: 665 }, { rota: ["pi-catalogos", "PRG"], total: 482 },
@@ -101,6 +118,8 @@ describe("amostra pública do JD", () => {
     const ids = `instituicoes=${uesb}&instituicoes=${ifbaiano}`;
     expect((await consulta(["patentes"], `${ids}&combinar_instituicoes=TODAS`).json()).total).toBe(parceria.total);
     const ou = await consulta(["patentes"], 'q=UESB+OR+%22IF+Baiano%22').json();
+    expect(await consulta(["patentes"], 'q=UESB+e+%22IF+Baiano%22').json()).toEqual(parceria);
+    expect(await consulta(["patentes"], 'q=UESB+ou+%22IF+Baiano%22').json()).toEqual(ou);
     expect((await consulta(["patentes"], ids).json()).total).toBe(ou.total);
     expect((await consulta(["patentes"], `instituicao=${uesb}&instituicoes=${ifbaiano}`).json()).total).toBe(parceria.total);
   });

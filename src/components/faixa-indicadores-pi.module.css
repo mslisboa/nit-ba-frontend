@@ -16,6 +16,8 @@
   background: white;
 }
 .cartao:hover { border-color: var(--blue); background: var(--blue-soft); }
+.cartao[aria-current="location"] { background: #e4efff; border-color: #bacff0; }
+.cartao[aria-current="location"]:hover { border-color: var(--blue); }
 .cartao strong, .cartao b { display: block; line-height: 1.25; overflow-wrap: anywhere; }
 .cartao strong { font-size: 1.15rem; margin-bottom: .2rem; }
 .cartao b { font-size: .8rem; }

@@ -12,7 +12,7 @@ body { margin:0; color:var(--ink); background:var(--background); font-family:"Se
 button,input,select { font:inherit; }
 button { cursor:pointer; }
 button:disabled { cursor:not-allowed; }
-a { color:inherit; text-decoration:none; }
+a { color:var(--blue); text-decoration:none; }
 button,a,input,select { outline-offset:4px; }
 :focus-visible { outline:3px solid #1d57ce; }
 input:focus-visible { outline-offset:1px; }

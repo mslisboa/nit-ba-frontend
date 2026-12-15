@@ -36,9 +36,9 @@ function gruposBusca(consulta: string) {
   for (const [, frase, palavra] of consulta.matchAll(/"([^"]*)(?:"|$)|(\bBR\s+\d[\d./-]*|[^\s"]+)/gi)) {
     const termo = normalBusca(palavra ?? frase);
     const atual = grupos[grupos.length - 1];
-    if (palavra && termo === "or") {
+    if (palavra && (termo === "or" || termo === "ou")) {
       if (atual.length) grupos.push([]);
-    } else if (termo && (!palavra || termo !== "and")) {
+    } else if (termo && (!palavra || (termo !== "and" && termo !== "e"))) {
       atual.push(termo);
     }
   }
@@ -167,6 +167,7 @@ function consultarPI(codigo: ModPI, operacao: string | undefined, params: URLSea
   const grupos = gruposBusca(filtro("q"));
   const criadores = unico(params.getAll("criadores").map(normalBusca).filter(Boolean));
   const falta = faltas[filtro("cobertura") as keyof typeof faltas];
+  const status = codigo === "PTN" ? filtro("status") : "";
   const pedidos = candidatos.filter(r => {
     const p = r.processo;
     const nomes = nomesPublicos(r);
@@ -182,6 +183,7 @@ function consultarPI(codigo: ModPI, operacao: string | undefined, params: URLSea
       if (!correspondeBusca(grupos, textos, numeros)) return false;
     }
     return (!filtro("compartilhados") || p.compartilhado) && (!falta || lacunas(r)[falta]) &&
+      (!status || etapaPatenteAmostra(r).estado === status) &&
       (!filtro("ano_de") || p.ano_entrada !== null && p.ano_entrada >= Number(filtro("ano_de"))) &&
       (!filtro("ano_ate") || p.ano_entrada !== null && p.ano_entrada <= Number(filtro("ano_ate"))) &&
       (!filtro("codigo") || r.classificacoes.some(c => c.codigo_original === filtro("codigo") &&
@@ -198,6 +200,14 @@ function consultarPI(codigo: ModPI, operacao: string | undefined, params: URLSea
     const temAtos = estado === "ATOS_DOCUMENTADOS";
     const territorios = unico(filtrados.flatMap(r => refs(r).flatMap(ref => ref.territorio ? [ref.territorio] : [])));
     const comparacao = filtro("por_instituicao") === "true";
+    const anosPorStatus = new Map<string, (number | null)[]>();
+    if (codigo === "PTN" && filtro("por_status") === "true") {
+      for (const registro of filtrados) {
+        const estado = etapaPatenteAmostra(registro).estado;
+        if (!anosPorStatus.has(estado)) anosPorStatus.set(estado, []);
+        anosPorStatus.get(estado)!.push(registro.processo.ano_entrada);
+      }
+    }
     const grupos = new Map<string, { ano: number | null; total: number; instituicoes: string[] }>();
     if (comparacao) for (const r of filtrados) {
       const ano = r.processo.ano_entrada;
@@ -211,6 +221,9 @@ function consultarPI(codigo: ModPI, operacao: string | undefined, params: URLSea
       meta: { ...base.meta, limites_modalidade: [aviso, ...(base.meta.limites_modalidade ?? [])], amostra: true },
       total: filtrados.length, pedidos_no_filtro: pedidos.length,
       series: serie(filtrados.map(r => r.processo.ano_entrada)),
+      ...(codigo === "PTN" && filtro("por_status") === "true" && {
+        series_por_status: Object.fromEntries([...anosPorStatus].map(([estado, anos]) => [estado, serie(anos)])),
+      }),
       ...(comparacao && {
         series_institucionais: Object.fromEntries(base.referencias.map(ref => {
           const vinculado = (r: Registro) => refs(r).some(i => i.id === ref.id);
@@ -242,21 +255,28 @@ function consultarPI(codigo: ModPI, operacao: string | undefined, params: URLSea
     const registro = filtrados.find(r => r.processo.processo_id === operacao);
     if (!registro) return indisponivel();
     const { eventos, referencias, ...detalhe } = registro;
-    return Response.json({ ...detalhe, processo: itemAmostra(registro), referencias_na_amostra: referencias.length, despachos: paginar(eventos, params, 10) });
+    const andamentos = codigo === "PTN" ? eventos.toSorted((a, b) =>
+      (b.data_publicacao ?? "").localeCompare(a.data_publicacao ?? "")) : eventos;
+    return Response.json({ ...detalhe, processo: itemAmostra(registro), referencias_na_amostra: referencias.length, despachos: paginar(andamentos, params, 10) });
   }
   return Response.json(paginar(filtrados.map(itemAmostra), params));
+}
+
+function etapaPatenteAmostra(r: Registro): NonNullable<ItemCatalogoPI["etapa_inpi"]> {
+  if (r.processo.etapa_inpi) return r.processo.etapa_inpi;
+  const concessao = r.eventos.find(e => e.codigo_original?.trim() === "16.1" && e.data_publicacao);
+  return concessao ? { estado: "CONCESSAO_PUBLICADA", codigo: "16.1", data: concessao.data_publicacao }
+    : { estado: "ETAPA_NAO_CONFIRMADA", codigo: null, data: null };
 }
 
 function itemAmostra(r: Registro): ItemCatalogoPI {
   const processo = { ...r.processo, data_deposito_original: r.data_deposito_original, autores_documentados: nomesPublicos(r) };
   if (processo.modalidade !== "PTN") return processo;
-  const concessao = r.eventos.find(e => e.codigo_original?.trim() === "16.1" && e.data_publicacao);
   return { ...processo,
     ipc: unico(r.classificacoes.filter(c => c.dimensao === "IPC").map(c => c.codigo_original.trim()).filter(Boolean)),
     campos_tecnologicos: unico(r.classificacoes.filter(c => c.dimensao === "CAMPO_TEC")
       .map(c => c.descricao_original?.trim() || c.codigo_original.trim()).filter(Boolean)),
-    etapa_inpi: processo.etapa_inpi ?? (concessao ? { estado: "CONCESSAO_PUBLICADA", codigo: "16.1", data: concessao.data_publicacao }
-      : { estado: "ETAPA_NAO_CONFIRMADA", codigo: null, data: null }),
+    etapa_inpi: etapaPatenteAmostra(r),
   };
 }
 
@@ -274,6 +294,11 @@ export function consultarAmostra(path: string[], params: URLSearchParams): Respo
     return dadosPerfil ? Response.json({ ...dadosPerfil, presencas: presencasPerfil(path[1]) }) : indisponivel();
   }
   if (path[0] === "presenca-territorial") return Response.json(dados.presenca);
+  if (path[0] === "atualizacoes-pi") {
+    return Response.json({
+      primeira_publicacao: null, atualizacao: dataAmostra, historico: [], carga: null, anterior: null, adicionados: [], mudancas: [],
+    });
+  }
   if (path[0] === "cobertura") return Response.json({ ...dados.cobertura, ambiente: "AMOSTRA", data: dataAmostra,
     referencias: Object.keys(perfis).length, processos: codigos.reduce((total, c) => total + processos[c].length, 0) });
   const modalidade = (path[0] === "patentes" ? "PTN" : path[0] === "pi-catalogos" ? path[1] : undefined) as ModPI | undefined;

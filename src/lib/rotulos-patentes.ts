@@ -13,8 +13,14 @@ const camposTecnologicos: Record<string, string> = {
   32: "Transporte", 33: "Móveis e jogos", 34: "Outros bens de consumo", 35: "Engenharia civil",
 };
 
-// Descrições resumidas da IPC, publicação da OMPI, grupos C12M 1/22 e G01N 1/22.
+// Descrições resumidas dos grupos no esquema IPC da OMPI (2026.01).
 const descricoesIpc: Record<string, string> = {
+  "A23F3/16": "Extração de chá, tratamento de extratos e produção de chá instantâneo",
+  "A61K39/12": "Preparações medicinais com antígenos virais",
+  "A61K39/125": "Antígenos de Picornaviridae, subgrupo de A61K 39/12",
+  "C07K16/10": "Anticorpos contra material de vírus de RNA",
+  "C12N7/02": "Recuperação ou purificação de vírus",
+  "G01N33/577": "Imunoensaios que envolvem anticorpos monoclonais",
   "C12M1/22": "Placas de Petri",
   "G01N1/22": "Coleta de amostras no estado gasoso",
 };

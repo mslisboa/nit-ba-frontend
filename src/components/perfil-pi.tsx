@@ -46,12 +46,12 @@ function CartaoModalidade({ rotulo, icone, indicador, selecionada, selecionar, p
   </button>;
 }
 
-export function ConsultaPI({ modalidadeInicial, anoInicial, filtrosIniciais, somenteOutras = false, painelId }: {
+export function ConsultaPI({ modalidadeInicial, anoInicial, filtrosIniciais, somenteOutras = false, outrasInicial = false, painelId }: {
   modalidadeInicial?: ModalidadeCatalogo; anoInicial?: string; somenteOutras?: boolean;
-  filtrosIniciais?: FiltrosIniciaisPI; painelId?: string;
+  filtrosIniciais?: FiltrosIniciaisPI; painelId?: string; outrasInicial?: boolean;
 }) {
   const ehOutra = modalidadeInicial === "DI" || modalidadeInicial === "IG" || modalidadeInicial === "TCI";
-  const [area, setArea] = useState<AreaPI | null>(somenteOutras || ehOutra ? "OUTRAS" : (modalidadeInicial ?? null));
+  const [area, setArea] = useState<AreaPI | null>(somenteOutras || outrasInicial || ehOutra ? "OUTRAS" : (modalidadeInicial ?? null));
   const [outra, setOutra] = useState<OutraPI | null>(ehOutra ? modalidadeInicial : (somenteOutras ? "DI" : null));
   const idGerado = useId();
   const painel = painelId ?? idGerado;

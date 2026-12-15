@@ -20,6 +20,9 @@
 .cti { width: 150px; height: 40px; }
 .divisor { flex: 0 0 1px; height: 34px; background: #ccd6e2; }
 .acoes { margin-left: auto; gap: 10px; }
+.usuario { display:grid; gap:2px; min-width:0; text-align:center; line-height:1.2; color:#173957 }
+.usuario span { color:var(--muted); font-size:10px }
+.usuario strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px }
 .recorte {
   display: grid;
   gap: 2px;
@@ -93,7 +96,6 @@ a.recorte:hover { border-color: #9db6e7; background: var(--blue-soft); }
 .rodape strong { display: block; font-size: 15px; }
 .rodape small { color: #b8c9df; font-size: 11px; }
 .rodape a { color: #eef4ff; font-size: 12px; font-weight: 600; }
-.rodape a:hover { text-decoration: underline; }
 
 @media (min-width: 901px) {
   :global(html) { scroll-padding-top: 62px; }
@@ -105,7 +107,12 @@ a.recorte:hover { border-color: #9db6e7; background: var(--blue-soft); }
   .layout[data-recolhida="true"] .fontes { grid-template-columns: 1fr; }
 }
 
+@media (min-width: 1180px) {
+  .usuario { position:absolute; left:50%; transform:translateX(-50%); max-width:18vw }
+}
+
 @media (max-width: 900px) {
+  .usuario { text-align:left; max-width:35vw }
   .cabecalho { position: relative; flex-wrap: wrap; gap: 5px 12px; padding: 5px 15px; }
   .layout { display: block; }
   .lateral { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 15px; }

@@ -13,6 +13,7 @@ export type PedidoCriador = {
   ano: number | null;
   titulo: string | null;
   instituicoes: InstituicaoPedido[];
+  autores_documentados?: string[];
   ficha?: ItemCatalogoPI;
 };
 
@@ -40,6 +41,18 @@ export type CatalogoCriadoresData = {
 
 export const normalizarNomeCriador = (texto: string) =>
   texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().replace(/\s+/g, " ").toLowerCase();
+
+export function contarCriadoresPorInstituicao(autorias: AutoriaDocumentada[]): Record<string, number> {
+  const porInstituicao = new Map<string, Set<string>>();
+  for (const { chave, pedido } of autorias) {
+    for (const { id } of pedido.instituicoes) {
+      const criadores = porInstituicao.get(id) ?? new Set<string>();
+      criadores.add(chave);
+      porInstituicao.set(id, criadores);
+    }
+  }
+  return Object.fromEntries([...porInstituicao].map(([id, criadores]) => [id, criadores.size]));
+}
 
 function instituicoesDosPedidos(pedidos: PedidoCriador[]) {
   return [...new Map(pedidos.flatMap(pedido => pedido.instituicoes.map(inst => [inst.id, inst] as const))).values()]

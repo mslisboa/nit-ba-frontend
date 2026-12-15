@@ -1,5 +1,5 @@
 import type { Instituicao, Total } from "./types";
-import type { EtapaPatente } from "./pi-types";
+import type { EtapaPatente, ModPI } from "./pi-types";
 
 export const situacaoPatente: Record<EtapaPatente["estado"], { rotulo: string; etapa: string; descricao: string }> = {
   CONCESSAO_PUBLICADA: { rotulo: "Concedida", etapa: "Concessão publicada", descricao: "Há despacho de concessão com data." },
@@ -36,6 +36,14 @@ export const modalidadesGraficosPI = [
   ["PTN", "Patentes", "PT"], ["PRG", "Programas de computador", "SW"], ["MRC", "Marcas", "MR"],
   ["DI", "Desenhos industriais", "DI"], ["IG", "Indicações geográficas", "IG"], ["TCI", "Topografias de circuitos integrados", "TCI"],
 ] as const;
+export const coresModalidadesPI = {
+  PTN: "#2254c6",
+  PRG: "#08796d",
+  MRC: "#a34a17",
+  DI: "#7845a3",
+  IG: "#85630a",
+  TCI: "#485c71",
+} satisfies Record<ModPI, string>;
 export const numero = (n: number) => n.toLocaleString("pt-BR");
 export const plural = (n: number, singular: string, varios: string) => n === 1 ? singular : varios;
 
@@ -48,6 +56,7 @@ export function papelLocalizacao(papel: string) {
 
 const nucleoInovacao = "Núcleo de Inovação Tecnológica";
 const nucleoIfBaiano = "Núcleo de Inovação e Tecnologia";
+const estruturaNaoConfirmada = "Estrutura local de inovação não confirmada";
 
 export function nomeInstituicao(item: Pick<Instituicao, "sigla" | "nome">) {
   return item.sigla === "UNIVASF" ? item.nome.replace(/^Fundação\s+/i, "") : item.nome;
@@ -55,29 +64,37 @@ export function nomeInstituicao(item: Pick<Instituicao, "sigla" | "nome">) {
 
 export function nomeEstrutura(item: Pick<Instituicao, "estrutura" | "estado_estrutura">) {
   if (item.estrutura === `${nucleoInovacao} (NIT do IF Baiano)`) return `${nucleoIfBaiano} (NIT do IF Baiano)`;
-  return !item.estrutura || item.estrutura.startsWith("PENDENTE") ? "Estrutura local de inovação não confirmada" : item.estrutura;
+  return !item.estrutura || item.estrutura.startsWith("PENDENTE") ? estruturaNaoConfirmada : item.estrutura;
 }
 
-const identidadesEstrutura: Record<string, { titulo: string; descricao?: string }> = {
-  "Departamento de Inovação (DINOV)": { titulo: "DINOV", descricao: "Departamento de Inovação" },
-  [nucleoIfBaiano]: { titulo: "NIT do IF Baiano", descricao: nucleoIfBaiano },
-  [`${nucleoIfBaiano} (NIT do IF Baiano)`]: { titulo: "NIT do IF Baiano", descricao: nucleoIfBaiano },
-  "Agência de Inovação da UEFS (InovaUEFS)": { titulo: "InovaUEFS", descricao: "Agência de Inovação da UEFS" },
-  "NIT vinculado à GICT / PROPPI; Gerência de Inovação Científica e Tecnológica": { titulo: "NIT UESB", descricao: nucleoInovacao },
-  [`${nucleoInovacao} (NIT-UESC)`]: { titulo: "NIT UESC", descricao: nucleoInovacao },
-  "Coordenação de Criação e Inovação (CI/CCI), PRPPG": { titulo: "CI/CCI", descricao: "Coordenação de Criação e Inovação (PRPPG)" },
+const identidadesEstrutura: Record<string, { nome?: string; descricao: string }> = {
+  "Departamento de Inovação (DINOV)": { nome: "DINOV", descricao: "Departamento de Inovação" },
+  [nucleoIfBaiano]: { descricao: nucleoIfBaiano },
+  [`${nucleoIfBaiano} (NIT do IF Baiano)`]: { descricao: nucleoIfBaiano },
+  "Agência de Inovação da UEFS (InovaUEFS)": { nome: "Inova UEFS", descricao: "Agência de Inovação da UEFS" },
+  "NIT vinculado à GICT / PROPPI; Gerência de Inovação Científica e Tecnológica": { descricao: nucleoInovacao },
+  [`${nucleoInovacao} (NIT-UESC)`]: { descricao: nucleoInovacao },
+  "Coordenação de Criação e Inovação (CI/CCI), PRPPG": { nome: "CI/CCI", descricao: "Coordenação de Criação e Inovação (PRPPG)" },
   "SITDR, incluindo NPITT (Núcleo de Propriedade Intelectual e Transferência de Tecnologia)": {
-    titulo: "NPITT", descricao: "Núcleo de Propriedade Intelectual e Transferência de Tecnologia (SITDR)",
+    nome: "NPITT", descricao: "Núcleo de Propriedade Intelectual e Transferência de Tecnologia (SITDR)",
   },
-  "Coordenação de Criação e Inovação (CINOVA)": { titulo: "CINOVA", descricao: "Coordenação de Criação e Inovação" },
-  "Agência UNEB de Inovação (AUI)": { titulo: "AUI", descricao: "Agência UNEB de Inovação" },
+  "Coordenação de Criação e Inovação (CINOVA)": { nome: "CINOVA", descricao: "Coordenação de Criação e Inovação" },
+  "Agência UNEB de Inovação (AUI)": { nome: "AUI", descricao: "Agência UNEB de Inovação" },
 };
 
 export function identidadeEstrutura(item: Pick<Instituicao, "sigla" | "estrutura" | "estado_estrutura">) {
-  if (item.sigla === "UFBA") return { titulo: "NIT UFBA", descricao: nucleoInovacao };
-  const nome = nomeEstrutura(item).trim();
-  if (nome === nucleoInovacao) return { titulo: `NIT ${item.sigla}`, descricao: nome };
-  return identidadesEstrutura[nome] ?? { titulo: nome };
+  const estrutura = nomeEstrutura(item).trim();
+  const identidade = item.sigla === "UFBA"
+    ? { descricao: nucleoInovacao }
+    : identidadesEstrutura[estrutura];
+  if (identidade) {
+    return { titulo: `NIT - ${identidade.nome ?? item.sigla}`, descricao: identidade.descricao };
+  }
+  if (estrutura === nucleoInovacao || estrutura === estruturaNaoConfirmada) {
+    return { titulo: `NIT - ${item.sigla}`, descricao: estrutura };
+  }
+  const nome = estrutura.replace(/^NIT(?:\s*-\s*|\s+|$)/i, "").trim();
+  return { titulo: `NIT - ${nome || item.sigla}` };
 }
 
 export function estadoInstitucional(estado: string) {

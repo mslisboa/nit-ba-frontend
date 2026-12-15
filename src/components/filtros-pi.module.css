@@ -25,7 +25,7 @@
   min-inline-size: 0;
 }
 
-.filtros label {
+.filtros :is(.anos label, .campos label, .status) {
   display: grid;
   gap: 5px;
   min-inline-size: 0;
@@ -35,7 +35,8 @@
   overflow-wrap: anywhere;
 }
 
-.filtros :is(input, select) {
+.filtros select,
+.campos input {
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0;
@@ -53,18 +54,23 @@
 .topo {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem) auto;
-  grid-template-areas:
-    "rotulo anos ."
-    "busca anos acoes";
+  grid-template-areas: "busca anos acoes";
   align-items: end;
   gap: 5px 14px;
   margin-block-end: 14px;
 }
 
-.rotuloBusca {
-  grid-area: rotulo;
+.topo:has(> .status) {
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, 12rem) minmax(14rem, 18rem) auto;
+  grid-template-areas: "busca status anos acoes";
+}
+
+.status { grid-area: status; }
+
+.rotuloStatus {
   display: flex;
   align-items: center;
+  gap: .35rem;
 }
 
 .anos {
@@ -74,15 +80,11 @@
   gap: 8px;
 }
 
-.filtros .buscaGeral,
-.filtros .anos select {
+.filtros :is(.anos, .status) select {
   min-block-size: 46px;
 }
 
-.filtros .buscaGeral {
-  grid-area: busca;
-  font-size: 1rem;
-}
+.buscaGeral { grid-area: busca; }
 
 .filtros select {
   text-overflow: ellipsis;
@@ -112,13 +114,21 @@
   flex-wrap: wrap;
   gap: 8px;
   justify-content: end;
-  align-self: center;
+  align-self: end;
 }
 
 @media (max-width: 1120px) {
   .topo {
     grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
-    grid-template-areas: "rotulo anos" "busca anos" "acoes acoes";
+    grid-template-areas: "busca anos" "acoes acoes";
+    row-gap: 8px;
+  }
+}
+
+@media (max-width: 1300px) {
+  .topo:has(> .status) {
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 18rem);
+    grid-template-areas: "busca status" "anos acoes";
     row-gap: 8px;
   }
 }
@@ -126,7 +136,11 @@
 @media (max-width: 660px) {
   .topo {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "rotulo" "busca" "anos" "acoes";
+    grid-template-areas: "busca" "anos" "acoes";
+  }
+  .topo:has(> .status) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "busca" "status" "anos" "acoes";
   }
   .acoes { justify-content: start; }
 }
@@ -134,7 +148,7 @@
 .filtros .acoes button {
   display: inline-flex;
   align-items: center;
-  min-block-size: 42px;
+  min-block-size: 46px;
   padding: .45rem .75rem;
   border: 1px solid;
   border-radius: 6px;
@@ -150,4 +164,115 @@
 
 .filtros .acoes .limpar:hover {
   filter: brightness(.92);
+}
+
+.statusSerie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 6px;
+  margin-block: 8px 12px;
+  font-size: .75rem;
+}
+
+.statusSerie .legendaStatus {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  gap: 4px;
+  margin: 0;
+}
+
+.statusSerie > b {
+  padding-block-start: .25rem;
+}
+
+@media (max-width: 520px) {
+  .statusSerie .legendaStatus {
+    flex-basis: 100%;
+  }
+}
+
+.statusSerie .legendaStatus button {
+  min-block-size: 26px;
+  padding: .2rem .3rem;
+  gap: .25rem;
+}
+
+.statusSerie .legendaStatus button::before {
+  inline-size: .45rem;
+  block-size: .45rem;
+  flex-shrink: 0;
+}
+
+.cabecalhoResultados {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 15px;
+}
+
+.cabecalhoResultados > h2 {
+  margin: 0;
+}
+
+.cabecalhoResultados > .filtrosAtivos {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+
+.compartilharConsulta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-inline-size: 0;
+  margin-inline-start: auto;
+}
+
+.compartilharConsulta > span,
+.compartilharConsulta > label {
+  font-size: .82rem;
+}
+
+.compartilharConsulta > label,
+.compartilharConsulta input {
+  min-inline-size: 0;
+  width: 100%;
+}
+
+.filtrosAtivos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.filtrosAtivos li {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.filtrosAtivos li > button {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-block-size: 32px;
+  max-inline-size: 100%;
+  padding: .25rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: .82rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.filtrosAtivos li > button:hover {
+  border-color: var(--blue);
+  color: var(--blue);
 }

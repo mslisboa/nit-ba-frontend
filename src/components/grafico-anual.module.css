@@ -12,6 +12,7 @@
 
 .controles {
   display: flex;
+  flex-wrap: wrap;
   width: fit-content;
   margin: 0 0 .4rem auto;
   padding: 3px;
@@ -60,7 +61,8 @@
 }
 
 .guia { position: absolute; inset-inline: 0; border-top: 1px solid var(--line); pointer-events: none; }
-.coluna { min-width: 0; }
+.coluna { position: relative; min-width: 0; }
+.coluna > .area { height: var(--altura); text-align: center; }
 .grafico .anoAcionavel, .anoTexto > div {
   display: grid;
   grid-template-rows: var(--altura) var(--rotulo-ano);
@@ -83,6 +85,7 @@
 .valor {
   position: absolute;
   z-index: 2;
+  pointer-events: none;
   inset-inline: 0;
   bottom: calc(var(--valor) + .35rem);
   color: var(--ink);
@@ -92,8 +95,31 @@
   line-height: 1;
 }
 
-.barra, .ponto, .segmento { position: absolute; background: var(--blue); }
+.barra, .ponto, .segmento { position: absolute; background: var(--cor-modalidade, var(--blue)); }
 .barra { inset: auto 20% 0; height: var(--valor); border-radius: 5px 5px 0 0; }
+.barraComposta { display: flex; flex-direction: column-reverse; overflow: hidden; }
+.barrasLadoALado {
+  position: absolute;
+  inset: 0 12%;
+  display: grid;
+  grid-template-columns: repeat(var(--categorias), minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  align-items: end;
+  gap: 2px;
+  pointer-events: none;
+}
+.barrasLadoALado .parteBarra { grid-row: 1; }
+.grafico .barrasLadoALado button.parteBarra { pointer-events: auto; border-radius: 4px 4px 0 0; }
+.parteBarra { flex-basis: 0; }
+.grafico button.parteBarra {
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+.grafico button.parteBarra:hover { filter: brightness(.9); }
+.grafico button.parteBarra:focus-visible { outline: 2px solid white; outline-offset: -2px; }
 .ponto {
   z-index: 1;
   left: 50%;
@@ -123,12 +149,46 @@
   padding-bottom: .3rem;
   color: var(--muted);
   font-size: .75rem;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .lacuna { border-radius: 4px; background: repeating-linear-gradient(135deg, transparent 0 6px, var(--line) 7px, transparent 8px); }
+.grafico .botaoAno {
+  width: 100%;
+  height: var(--rotulo-ano);
+  padding: 0 0 .3rem;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--blue);
+  font-weight: 400;
+  cursor: pointer;
+}
+.grafico .botaoAno:hover { background: var(--blue-soft); }
+.grafico .areaAno {
+  position: absolute;
+  inset: -1.6rem 0 var(--valor);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.grafico .areaAno[data-lado-a-lado="true"] { bottom: 0; }
 .semAno { margin-top: .6rem; color: var(--muted); }
 .semAno :is(a, button) { color: var(--blue); }
 .legenda { margin: .5rem 0 0; color: var(--muted); font-size: .8rem; }
+.grafico .categorias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .8rem;
+  margin: 0 0 .5rem;
+  padding: 0;
+  list-style: none;
+  font-size: .8rem;
+}
+.categorias li { display: inline-flex; align-items: center; gap: .35rem; }
+.corCategoria { width: .65rem; height: .65rem; flex: 0 0 auto; border-radius: 50%; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
